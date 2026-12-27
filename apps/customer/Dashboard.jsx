@@ -720,9 +720,12 @@ export default function AdminPage() {
   const navItems = !accountInfo?.enabled ? [billingMenu] : [
     { group:'Ruang kerja', key: 'overview', icon: 'bi-grid', label: 'Ringkasan' },
     { key: 'aliases', icon: 'bi-at', label: 'Alias' },
-    { key:'mail',icon:'bi-key',label:'Token & Outlook' },
     { key: 'inbox', icon: 'bi-inboxes', label: 'Kotak Masuk' },
     { key: 'logs', icon: 'bi-envelope-paper', label: 'Log email' },
+    { key:'mail',icon:'bi-key',label:'Token sekali pakai' },
+    { group:'Outlook Reader',key:'reader',icon:'bi-microsoft',label:'Akun Outlook' },
+    { key:'reader-inbox',icon:'bi-inbox',label:'Kotak Masuk Outlook' },
+    { key:'reader-log',icon:'bi-clock-history',label:'Log Pesan Outlook' },
     { group:'Pengaturan', key: 'domains', icon: 'bi-globe2', label: 'Domain' },
     { key: 'api-keys', icon: 'bi-key', label: 'Kunci API' },
     { key: 'security', icon: 'bi-shield-lock', label: 'Keamanan' },
@@ -760,7 +763,7 @@ export default function AdminPage() {
             <i className="bi bi-plus-lg"/>{activeDomains.length?'Buat alias':'Tambah domain'}</button>}
         </div>
         {status==='disconnected' && <div className="alert alert-warning" role="alert">Data tidak dapat dimuat. Gunakan tombol Muat ulang untuk mencoba lagi.</div>}
-        {section==='mail' && <Mail request={fetchWithAdmin} features={accountInfo.features} aliases={aliases}/>}
+        {(section==='mail'||section.startsWith('reader')) && <Mail request={fetchWithAdmin} features={accountInfo.features} aliases={aliases} section={section} navigate={setSection}/>}
         {section==='billing' && <Billing account={accountInfo} request={fetchWithAdmin}/>}
         {section==='overview' && <div className="tm-card p-3 mb-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
           <strong><i className="bi bi-gem me-2"/> {accountInfo.features?.title||accountInfo.plan.toUpperCase()} · {accountInfo.periodEnd?`Aktif hingga ${dateWIB(accountInfo.periodEnd)}`:'Akses lama tanpa batas waktu'}</strong>

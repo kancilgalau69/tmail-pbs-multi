@@ -1,24 +1,66 @@
 import {useCallback,useEffect,useState} from 'react';
 
-function History({account,call}) {
-  const [rows,setRows]=useState([]);
+const timestamp=value=>new Date(value).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+
+function SyncStatus({account}) {
+  return <div className="small my-2">
+    <strong>{account.app_outlook_logs?.[0]?.count??0} pesan</strong> · {account.synced_at?`Terakhir disinkronkan ${timestamp(account.synced_at)}`:'Menunggu sinkronisasi pertama'}
+    {account.sync_error&&<div className="text-danger">{account.sync_error}</div>}
+  </div>;
+}
+
+function History({account,accounts,call}) {
+  const [page,setPage]=useState(null);
   const [detail,setDetail]=useState(null);
   const [offset,setOffset]=useState(0);
+  const [reload,setReload]=useState(0);
+  const id=account?.id;
+  const selected=detail?.id;
+  const source=detail?.account;
   useEffect(()=>{
     let live=true;
-    call('history',{id:account.id,offset}).then(data=>{if(live&&data)setRows(data.messages);});
+    if (selected) return;
+    async function load() {
+      if (document.hidden) return;
+      const data=await call('history',{id,offset});
+      if (live) setPage(data||{failed:true});
+    }
+    load();
+    const timer=offset?null:setInterval(load,30000);
+    document.addEventListener('visibilitychange',load);
+    return ()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',load);};
+  },[id,offset,call,reload,selected,account?.synced_at]);
+  useEffect(()=>{
+    if (!selected) return;
+    let live=true;
+    call('history',{id:source,message:selected}).then(data=>{if(live)setDetail(data?{...data,id:selected,account:source,loaded:true}:null);});
     return ()=>{live=false;};
-  },[account.id,offset,call]);
-  return <section className="border rounded p-3 my-2 text-break">
-    <h3 className="h6">Riwayat lengkap · {account.address}</h3>
-    {detail?<><button className="tm-secondary" onClick={()=>setDetail(null)}>Kembali</button>
-      <h4 className="h6 mt-3">{detail.subject}</h4><p>{detail.sender} · {new Date(detail.received).toLocaleString('id-ID')}</p>
-      <div style={{whiteSpace:'pre-wrap'}}>{detail.content}</div></>:<>
-      {rows.map(m=><button key={m.id} className="btn text-start w-100 border-bottom" onClick={async()=>setDetail(await call('history',{id:account.id,message:m.id}))}>
-        <small>{new Date(m.received).toLocaleString('id-ID')} · {m.sender}</small><br/>{m.subject||'(Tanpa subjek)'}</button>)}
-      {!rows.length&&<p>Belum ada pesan.</p>}
-      <button className="tm-secondary" disabled={!offset} onClick={()=>setOffset(offset-25)}>Sebelumnya</button>
-      <button className="tm-secondary" disabled={rows.length<25} onClick={()=>setOffset(offset+25)}>Berikutnya</button></>}
+  },[source,selected,call]);
+  const address=key=>accounts.find(a=>a.id===key)?.address;
+  function move(to) { setPage(null);setOffset(to); }
+  return <section className="tm-card p-3">
+    {detail?<><button className="tm-secondary" onClick={()=>setDetail(null)}>← Kembali ke daftar</button>
+      {!detail.loaded?<p role="status">Membuka pesan…</p>:<>
+        <h2 className="h5 fw-bold mt-3">{detail.subject||'(Tanpa subjek)'}</h2>
+        <p>Dari: {detail.sender||'Tidak diketahui'}<br/>Kepada: {address(source)}<br/>{timestamp(detail.received)}</p>
+        <div className="border-top pt-3" style={{whiteSpace:'pre-wrap'}}>{detail.content||'(Pesan tanpa teks)'}</div></>}</>:<>
+      <div className="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+        <h2 className="h5 fw-bold m-0">{account?.address||'Semua akun Outlook'}</h2>
+        <button className="tm-secondary" onClick={()=>{move(0);setReload(n=>n+1);}}>Muat ulang</button>
+      </div>
+      <p className="small mt-2">Semua pesan Inbox, termasuk yang tidak lolos filter token. Pesan terbaru tampil paling atas.</p>
+      {!page?<p role="status">Memuat pesan…</p>:page.failed?<p>Pesan gagal dimuat. Coba muat ulang.</p>:<>
+        {page.messages.map(m=><button key={m.account+':'+m.id} className="btn text-start w-100 border-top py-3 px-0 text-break" onClick={()=>setDetail({id:m.id,account:m.account})}>
+          <span className="d-flex flex-wrap justify-content-between gap-1 small"><strong>{m.sender||'Pengirim tidak diketahui'}</strong><time>{timestamp(m.received)}</time></span>
+          {!account&&<small className="d-block text-success">Ke: {address(m.account)}</small>}
+          <span>{m.subject||'(Tanpa subjek)'}</span></button>)}
+        {!page.messages.length&&<p className="text-center py-4">{account&&!account.synced_at?'Sinkronisasi pertama belum selesai.':'Belum ada pesan di Inbox.'}</p>}
+        {(offset>0||page.more)&&<div className="d-flex flex-wrap gap-2 align-items-center mt-3">
+          <button className="tm-secondary" disabled={!offset} onClick={()=>move(offset-25)}>Sebelumnya</button>
+          Halaman {1+offset/25}
+          <button className="tm-secondary" disabled={!page.more} onClick={()=>move(offset+25)}>Berikutnya</button></div>}
+      </>}
+    </>}
   </section>;
 }
 
@@ -36,12 +78,13 @@ function Filters({account,save}) {
   </details>;
 }
 
-export default function Mail({request,aliases,features}) {
+export default function Mail({request,aliases,features,section,navigate}) {
   const [items,setItems]=useState([]);
-  const [accounts,setAccounts]=useState([]);
+  const [accounts,setAccounts]=useState(null);
   const [token,setToken]=useState('');
   const [target,setTarget]=useState('');
-  const [history,setHistory]=useState('');
+  const [selected,setSelected]=useState('');
+  const [notice,setNotice]=useState('');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const call=useCallback(async (action,input={})=>{
@@ -50,19 +93,24 @@ export default function Mail({request,aliases,features}) {
     } catch(e) {setError(e.message);return null;}
   },[request]);
   const refresh=useCallback(async ()=>{
-    const [list,readers]=await Promise.all([call('tokens'),call('accounts')]);
+    const [list,readers]=await Promise.all([section==='mail'?call('tokens'):null,call('accounts')]);
     if (list) setItems(list.items);
     if (readers) setAccounts(readers.accounts);
-  },[call]);
+  },[call,section]);
   useEffect(()=>{
     const timer=setTimeout(refresh,0);
-    return ()=>clearTimeout(timer);
-  },[refresh]);
+    const interval=section==='mail'?null:setInterval(()=>{if(!document.hidden) refresh();},30000);
+    return ()=>{clearTimeout(timer);clearInterval(interval);};
+  },[refresh,section]);
   async function run(action,input) {
-    setBusy(true);setError('');setToken('');
+    setBusy(true);setError('');setToken('');setNotice('');
     try {
       const response=await call(action,input);
       if (response?.token) setToken(response.token);
+      if (response&&['sync','import'].includes(action)) {
+        setNotice(!response.ok?'Sinkronisasi belum berhasil. Lihat status akun di bawah.':response.more?'Pesan dimuat bertahap. Sinkronisasi akan dilanjutkan otomatis.':'Sinkronisasi selesai.');
+      }
+      if (action==='filter'&&response?.ok) setNotice('Filter disimpan.');
       await refresh();
       return response;
     } finally {setBusy(false);}
@@ -76,12 +124,22 @@ export default function Mail({request,aliases,features}) {
     const [address,,refreshToken,clientId]=parts.map(value=>value.trim());
     input.value='';
     const saved=await run('import',{address,refreshToken,clientId});
-    if (saved?.ok) setError('');
+    if (saved?.ok) setSelected('');
+  }
+  if (!accounts) return error?<p role="alert">{error} <button className="tm-secondary" onClick={refresh}>Coba lagi</button></p>:<p role="status">Memuat akun…</p>;
+  const account=accounts.find(a=>a.id===selected)||accounts[0];
+  function openInbox(id) {
+    setSelected(id);setNotice('');setError('');navigate('reader-inbox');
+  }
+  function syncButton(a) {
+    return features?.outlook&&<button className="tm-secondary" onClick={()=>run('sync',{id:a.id})}><i className="bi bi-arrow-repeat"/>Sinkronkan sekarang</button>;
   }
   const destinations=aliases.filter(a=>a.active&&a.tokenRequired);
   return <fieldset className="text-break" disabled={busy} style={{minWidth:0}}>
     {error&&<p className="alert alert-warning" role="alert">{error}</p>}
-    <section className="tm-card p-3 mb-3">
+    {busy&&<p role="status">Memproses permintaan…</p>}
+    {notice&&<p className="alert alert-info" role="status">{notice}</p>}
+    {section==='mail'&&<section className="tm-card p-3 mb-3">
       <h2 className="h5 fw-bold">Token sekali pakai</h2>
       <p>Token berlaku 7 hari sebelum aktivasi. Sesi berlangsung 30 menit dan hanya menerima satu pesan baru. Batas bersama: {features?.token_limit} token menunggu.</p>
       {!features?.mail_tokens&&!features?.outlook&&<p>Kedua layanan token sedang tidak aktif. Konfigurasi dan riwayat Anda tetap tersedia.</p>}
@@ -97,23 +155,42 @@ export default function Mail({request,aliases,features}) {
       {items.map(t=><div className="border-top py-2 d-flex flex-wrap justify-content-between gap-2" key={t.id}>
         <div>••••{t.suffix} · {t.alias||accounts.find(a=>a.id===t.account)?.address}<br/><small>{t.delivered?'Pesan diterima':t.activated?'Menunggu pesan':'Belum dipakai'} · sampai {new Date(t.expires).toLocaleString('id-ID')}</small></div>
         <button className="btn btn-outline-danger" onClick={()=>run('revoke',{id:t.id})}>Cabut</button></div>)}
-    </section>
-    <section className="tm-card p-3">
-      <h2 className="h5 fw-bold">Outlook Reader · {accounts.length}/{features?.account_limit}</h2>
-      {features?.outlook?<form onSubmit={importAccount} autoComplete="off">
+    </section>}
+    {section!=='mail'&&<nav className="d-flex flex-wrap gap-2 mb-3" aria-label="Outlook Reader">
+      {[['reader','Akun'],['reader-inbox','Kotak Masuk'],['reader-log','Log Pesan']].map(([key,label])=><button key={key}
+        className={section===key?'tm-primary':'tm-secondary'} aria-current={section===key?'page':undefined}
+        onClick={()=>{setNotice('');setError('');navigate(key);}}>{label}</button>)}
+    </nav>}
+    {section==='reader'&&<section className="tm-card p-3">
+      <h2 className="h5 fw-bold">Akun terhubung · {accounts.length}/{features?.account_limit}</h2>
+      <p>Impor akun, buka kotak masuknya, lalu atur filter jika diperlukan. Untuk berbagi satu pesan baru, pilih akun di menu Token sekali pakai.</p>
+      {features?.outlook?<details open={!accounts.length}><summary className="fw-bold">Impor atau perbarui akun</summary><form className="mt-2" onSubmit={importAccount} autoComplete="off">
         <label className="w-100">Impor akun Outlook atau Hotmail
           <input name="credential" className="form-control my-2" type="password" required autoComplete="off" maxLength={17000} aria-describedby="reader-format"/>
         </label>
         <p id="reader-format" className="small">Format: <code>email:password:refresh_token:client_id</code> atau gunakan pemisah <code>|</code>. Kolom password boleh kosong dan tidak dikirim ke server. Impor ulang alamat yang sama untuk memperbarui koneksi tanpa menghapus riwayat.</p>
         <button type="submit" className="tm-primary">Impor akun</button>
-      </form>:<p>Akses publik Outlook tidak aktif.</p>}
+      </form></details>:<p>Outlook tidak aktif. Riwayat tetap bisa dibaca.</p>}
       {accounts.map(a=><div className="border-top mt-3 pt-3" key={a.id}><strong>{a.address}</strong>
-        <p>{a.sync_error|| (a.synced_at?`Sinkronisasi terakhir: ${new Date(a.synced_at).toLocaleString('id-ID')}`:'Menunggu sinkronisasi')}</p>
-        <button className="tm-secondary" onClick={()=>setHistory(history===a.id?'':a.id)}>Riwayat pesan</button>
+        <SyncStatus account={a}/>
+        <div className="d-flex flex-wrap gap-2">
+        <button className="tm-primary" onClick={()=>openInbox(a.id)}>Buka kotak masuk</button>
+        {syncButton(a)}
         <button className="btn text-danger" onClick={()=>confirm('Hapus akun, token, dan seluruh riwayat akun ini?')&&run('remove',{id:a.id})}>Hapus akun</button>
+        </div>
         <Filters account={a} save={filters=>run('filter',{id:a.id,filters})}/>
-        {history===a.id&&<History account={a} call={call}/>}
       </div>)}
-    </section>
+    </section>}
+    {section.startsWith('reader-')&&(!account?<section className="tm-card p-3"><p>Belum ada akun Outlook. Impor akun untuk mulai membaca pesan.</p>
+      <button className="tm-primary" onClick={()=>navigate('reader')}>Kelola akun</button></section>:<>
+      {section==='reader-inbox'&&<section className="tm-card p-3 mb-3">
+        <label className="w-100 fw-bold">Pilih alamat email<select className="form-select mt-2" value={account.id} onChange={e=>openInbox(e.target.value)}>
+          {accounts.map(a=><option key={a.id} value={a.id}>{a.address}</option>)}</select></label>
+        <SyncStatus account={account}/>
+        {syncButton(account)}
+        {features?.outlook&&<small className="d-block mt-2">Pemeriksaan otomatis setiap menit, termasuk saat dashboard ditutup.</small>}
+      </section>}
+      <History key={section==='reader-log'?'all':account.id} account={section==='reader-log'?null:account} accounts={accounts} call={call}/>
+    </>)}
   </fieldset>;
 }
