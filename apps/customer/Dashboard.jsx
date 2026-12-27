@@ -64,6 +64,7 @@ export default function AdminPage() {
   const [logSort, setLogSort] = useState('latest');
   const [logPage, setLogPage] = useState(1);
   const [aliasFormAddress, setAliasFormAddress] = useState('');
+  const [tokenAlias,setTokenAlias]=useState('');
   const [aliasSubjectExact, setAliasSubjectExact] = useState('');
   const [aliasSubjectIncludes, setAliasSubjectIncludes] = useState('');
   const [aliasSubjectExcludes, setAliasSubjectExcludes] = useState('');
@@ -599,6 +600,11 @@ export default function AdminPage() {
     setAliasFilterMode(isNetflixPreset ? 'netflix-household' : hasActiveFilterConfig(cfg) ? 'custom' : 'all');
   }
 
+  function manageAliasTokens(address) {
+    setTokenAlias(address);
+    setSection('mail');
+  }
+
   async function saveAliasFilter() {
     const address = aliasFormAddress.trim().toLowerCase();
     if (!address) {
@@ -607,6 +613,7 @@ export default function AdminPage() {
     }
 
     const prior=aliases.find(a=>a.address===address);
+    if (prior&&mode==='token'&&!prior.tokenRequired&&!confirm(`Ubah akses ${address} menjadi Token TMail? ${prior.hasPin?'PIN lama akan dihapus.':'Kotak masuk tidak lagi terbuka untuk umum.'}`)) return;
     if ((prior?.tokenRequired||prior?.hasPin)&&mode==='open'&&!confirm(`Buka akses publik untuk ${address}?`)) return;
     const payload = {
       address,
@@ -627,7 +634,8 @@ export default function AdminPage() {
         body: JSON.stringify(payload)
       });
       await loadAll();
-      setToast('Filter alias berhasil disimpan' + (aliasPin.trim() ? ' (dengan PIN)' : ''));
+      setToast('Alias berhasil disimpan' + (aliasPin.trim() ? ' (dengan PIN)' : ''));
+      if (mode==='token'&&accountInfo.features?.mail_tokens) manageAliasTokens(address);
       if (!inboxAlias) setInboxAlias(address);
     } catch (err) {
       setToast(localizeErrorMessage(err?.message) || 'Gagal menyimpan filter alias');
@@ -722,7 +730,7 @@ export default function AdminPage() {
     { key: 'aliases', icon: 'bi-at', label: 'Alias' },
     { key: 'inbox', icon: 'bi-inboxes', label: 'Kotak Masuk' },
     { key: 'logs', icon: 'bi-envelope-paper', label: 'Log email' },
-    { key:'mail',icon:'bi-key',label:'Token sekali pakai' },
+    { key:'mail',icon:'bi-key',label:'Token TMail' },
     { group:'Outlook Reader',key:'reader',icon:'bi-microsoft',label:'Akun Outlook' },
     { key:'reader-inbox',icon:'bi-inbox',label:'Kotak Masuk Outlook' },
     { key:'reader-log',icon:'bi-clock-history',label:'Log Pesan Outlook' },
@@ -763,7 +771,11 @@ export default function AdminPage() {
             <i className="bi bi-plus-lg"/>{activeDomains.length?'Buat alias':'Tambah domain'}</button>}
         </div>
         {status==='disconnected' && <div className="alert alert-warning" role="alert">Data tidak dapat dimuat. Gunakan tombol Muat ulang untuk mencoba lagi.</div>}
-        {(section==='mail'||section.startsWith('reader')) && <Mail request={fetchWithAdmin} features={accountInfo.features} aliases={aliases} section={section} navigate={setSection}/>}
+        {(section==='mail'||section.startsWith('reader')) && <Mail key={section==='mail'?'mail':'reader'} request={fetchWithAdmin} features={accountInfo.features} aliases={aliases} section={section} navigate={setSection}
+          tokenAlias={tokenAlias} selectAlias={setTokenAlias} configureAlias={alias=>{
+            if (alias) editAliasFilter(alias); else resetAliasForm();
+            setMode('token');setSection('aliases');
+          }}/>}
         {section==='billing' && <Billing account={accountInfo} request={fetchWithAdmin}/>}
         {section==='overview' && <div className="tm-card p-3 mb-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
           <strong><i className="bi bi-gem me-2"/> {accountInfo.features?.title||accountInfo.plan.toUpperCase()} · {accountInfo.periodEnd?`Aktif hingga ${dateWIB(accountInfo.periodEnd)}`:'Akses lama tanpa batas waktu'}</strong>
@@ -925,6 +937,7 @@ export default function AdminPage() {
                             <td><span className={`badge ${row.active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}`}>{row.active ? 'Aktif' : 'Arsip'}</span></td>
                             <td>
                               <div className="admin-row-actions">
+                                {row.active&&row.tokenRequired&&<button className="btn btn-sm btn-outline-primary" onClick={()=>manageAliasTokens(row.address)}><i className="bi bi-key me-1"/>Kelola token</button>}
                                 <button className="btn btn-sm btn-icon btn-outline-secondary" title="Edit" onClick={() => editAliasFilter(row)}><i className="bi bi-pencil" /></button>
                                 <button className="btn btn-sm btn-icon btn-outline-success" title="Inbox" onClick={() => { setInboxAlias(row.address); setSection('inbox'); }}><i className="bi bi-inbox" /></button>
                                 <button className="btn btn-sm btn-icon btn-outline-danger" title="Arsipkan" onClick={() => removeAlias(row.address)} disabled={loading}><i className="bi bi-archive" /></button>

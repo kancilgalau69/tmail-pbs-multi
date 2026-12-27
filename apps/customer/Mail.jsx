@@ -78,11 +78,75 @@ function Filters({account,save}) {
   </details>;
 }
 
-export default function Mail({request,aliases,features,section,navigate}) {
-  const [items,setItems]=useState([]);
-  const [accounts,setAccounts]=useState(null);
+function TokenPanel({address,account,enabled,quota,call}) {
+  const [items,setItems]=useState(null);
   const [token,setToken]=useState('');
-  const [target,setTarget]=useState('');
+  const [feedback,setFeedback]=useState('');
+  const [busy,setBusy]=useState(false);
+  const path=account?'/outlook':`/${encodeURIComponent(address)}`;
+  const refresh=useCallback(async ()=>{
+    const data=await call('tokens',{account,alias:account?undefined:address});
+    setItems(data?.items||false);
+  },[call,account,address]);
+  useEffect(()=>{
+    const timer=setTimeout(refresh,0);
+    return ()=>clearTimeout(timer);
+  },[refresh]);
+  async function change(action,id) {
+    setBusy(true);setFeedback('');
+    try {
+      const response=await call(action,{id,account,alias:account?undefined:address});
+      if (response?.token) setToken(response.token);
+      if (action==='revoke'&&response?.ok) {
+        const revoked=items?.find(t=>t.id===id);
+        if (revoked&&token.endsWith(revoked.suffix)) setToken('');
+        setFeedback('Token dicabut. Akses penerima berakhir.');
+      }
+      await refresh();
+    } finally {setBusy(false);}
+  }
+  async function copy(withLink) {
+    const link=new URL(path,location.origin).href;
+    try {
+      await navigator.clipboard.writeText(withLink?`Buka ${link}\nToken: ${token}\nAktifkan token sebelum meminta email baru.`:token);
+      setFeedback(withLink?'Tautan dan token disalin.':'Token disalin.');
+    } catch {setFeedback('Gagal menyalin otomatis. Pilih dan salin teks di atas.');}
+  }
+  return <fieldset disabled={busy} className="mt-3 p-3 rounded-3 border text-start" style={{minWidth:0,background:'var(--wash)'}}>
+    <h3 className="h6 fw-bold">Token {account?'Outlook':'TMail'} · {address}</h3>
+    <p className="mb-2">Bagikan tautan dan token secara pribadi. Penerima harus mengaktifkan token <strong>sebelum</strong> meminta email. Hanya satu pesan baru yang cocok dengan filter yang akan tampil, sesuai urutan aktivasi.</p>
+    <p className="small">Aktifkan dalam 7 hari. Sesi berlaku 30 menit. Kuota bersama TMail dan Outlook: {quota} token menunggu.</p>
+    {enabled&&!token&&<button className="tm-primary" onClick={()=>change('issue')}><i className="bi bi-key" aria-hidden="true"/>Buat token</button>}
+    {token&&<div className="alert alert-info" role="status">
+      <strong>Salin sekarang. Token hanya ditampilkan sekali.</strong>
+      <div className="my-2">Tautan penerima: <a href={path} target="_blank" rel="noreferrer">{new URL(path,location.origin).href}</a></div>
+      <code className="d-block bg-white rounded p-2 text-break mb-2" style={{userSelect:'all'}}>{token}</code>
+      <div className="d-flex flex-wrap gap-2">
+        <button className="tm-primary" onClick={()=>copy(true)}>Salin tautan &amp; token</button>
+        <button className="tm-secondary" onClick={()=>copy(false)}>Salin token</button>
+        <button className="tm-secondary" onClick={()=>{setToken('');setFeedback('');}}>Selesai</button>
+      </div>
+    </div>}
+    {feedback&&<p className="mt-2" role="status">{feedback}</p>}
+    <div className="d-flex flex-wrap justify-content-between align-items-center mt-3 mb-2 gap-2">
+      <strong>Token yang belum kedaluwarsa</strong>
+      <button className="tm-secondary" onClick={refresh}><i className="bi bi-arrow-clockwise" aria-hidden="true"/>Muat ulang</button>
+    </div>
+    {items===null&&<p role="status">Memuat token…</p>}
+    {items===false&&<p>Daftar token tidak dapat dimuat. Pilih Muat ulang.</p>}
+    {items?.length===0&&<p className="mb-0">Belum ada token aktif untuk alamat ini.</p>}
+    {items&&items.map(t=><div className="border-top py-2 d-flex flex-wrap justify-content-between align-items-center gap-2" key={t.id}>
+      <div><code>••••{t.suffix}</code> · {t.delivered?'Pesan diterima':t.activated?'Menunggu pesan':'Belum diaktifkan'}<br/><small>Berlaku hingga {timestamp(t.expires)}</small></div>
+      <button className="btn btn-sm btn-outline-danger" onClick={()=>{
+        if (!confirm(`Cabut token berakhiran ${t.suffix} dan akhiri akses penerima?`)) return;
+        change('revoke',t.id);
+      }}>Cabut token</button></div>)}
+  </fieldset>;
+}
+
+export default function Mail({request,aliases,features,section,navigate,tokenAlias,selectAlias,configureAlias}) {
+  const [accounts,setAccounts]=useState(null);
+  const [expanded,setExpanded]=useState('');
   const [selected,setSelected]=useState('');
   const [notice,setNotice]=useState('');
   const [error,setError]=useState('');
@@ -93,8 +157,8 @@ export default function Mail({request,aliases,features,section,navigate}) {
     } catch(e) {setError(e.message);return null;}
   },[request]);
   const refresh=useCallback(async ()=>{
-    const [list,readers]=await Promise.all([section==='mail'?call('tokens'):null,call('accounts')]);
-    if (list) setItems(list.items);
+    if (section==='mail') return;
+    const readers=await call('accounts');
     if (readers) setAccounts(readers.accounts);
   },[call,section]);
   useEffect(()=>{
@@ -103,10 +167,9 @@ export default function Mail({request,aliases,features,section,navigate}) {
     return ()=>{clearTimeout(timer);clearInterval(interval);};
   },[refresh,section]);
   async function run(action,input) {
-    setBusy(true);setError('');setToken('');setNotice('');
+    setBusy(true);setError('');setNotice('');
     try {
       const response=await call(action,input);
-      if (response?.token) setToken(response.token);
       if (response&&['sync','import'].includes(action)) {
         setNotice(!response.ok?'Sinkronisasi belum berhasil. Lihat status akun di bawah.':response.more?'Pesan dimuat bertahap. Sinkronisasi akan dilanjutkan otomatis.':'Sinkronisasi selesai.');
       }
@@ -126,44 +189,45 @@ export default function Mail({request,aliases,features,section,navigate}) {
     const saved=await run('import',{address,refreshToken,clientId});
     if (saved?.ok) setSelected('');
   }
-  if (!accounts) return error?<p role="alert">{error} <button className="tm-secondary" onClick={refresh}>Coba lagi</button></p>:<p role="status">Memuat akun…</p>;
-  const account=accounts.find(a=>a.id===selected)||accounts[0];
+  if (section!=='mail'&&!accounts) return error?<p role="alert">{error} <button className="tm-secondary" onClick={refresh}>Coba lagi</button></p>:<p role="status">Memuat akun…</p>;
+  const account=accounts?.find(a=>a.id===selected)||accounts?.[0];
   function openInbox(id) {
     setSelected(id);setNotice('');setError('');navigate('reader-inbox');
   }
   function syncButton(a) {
     return features?.outlook&&<button className="tm-secondary" onClick={()=>run('sync',{id:a.id})}><i className="bi bi-arrow-repeat"/>Sinkronkan sekarang</button>;
   }
-  const destinations=aliases.filter(a=>a.active&&a.tokenRequired);
+  const chosen=aliases.find(a=>a.active!==false&&a.address===tokenAlias);
+  const destination=chosen?.address||'';
   return <fieldset className="text-break" disabled={busy} style={{minWidth:0}}>
     {error&&<p className="alert alert-warning" role="alert">{error}</p>}
     {busy&&<p role="status">Memproses permintaan…</p>}
     {notice&&<p className="alert alert-info" role="status">{notice}</p>}
     {section==='mail'&&<section className="tm-card p-3 mb-3">
-      <h2 className="h5 fw-bold">Token sekali pakai</h2>
-      <p>Token berlaku 7 hari sebelum aktivasi. Sesi berlangsung 30 menit dan hanya menerima satu pesan baru. Batas bersama: {features?.token_limit} token menunggu.</p>
-      {!features?.mail_tokens&&!features?.outlook&&<p>Kedua layanan token sedang tidak aktif. Konfigurasi dan riwayat Anda tetap tersedia.</p>}
-      <label className="w-100">Penerima<select className="form-select mb-2" value={target} onChange={e=>{setTarget(e.target.value);setToken('');}}>
-        <option value="">Pilih alias mode token atau akun Outlook</option>
-        {features?.mail_tokens&&destinations.map(a=><option key={a.address} value={a.address}>TMail · {a.address}</option>)}
-        {features?.outlook&&accounts.map(a=><option key={a.id} value={a.id}>Outlook · {a.address}</option>)}
+      <h2 className="h5 fw-bold">Akses satu pesan untuk alias TMail</h2>
+      <p>Pilih alias, buat token, lalu bagikan tautan dan token ke penerima.</p>
+      {!features?.mail_tokens&&<p className="alert alert-warning">Token TMail belum aktif. Periksa paket di menu Langganan atau hubungi super admin. Alias yang dilindungi tetap terkunci.</p>}
+      <label className="w-100 fw-bold">1. Pilih alias TMail<select className="form-select my-2" value={destination} onChange={e=>selectAlias(e.target.value)}>
+        <option value="">Pilih alamat email</option>
+        {aliases.filter(a=>a.active!==false).map(a=><option key={a.address} value={a.address}>{a.address} ({a.tokenRequired?'Token TMail':a.hasPin?'PIN':'Terbuka'})</option>)}
       </select></label>
-      <button className="tm-primary" disabled={!target} onClick={()=>run('issue',target.includes('@')?{alias:target}:{account:target})}>Buat token</button>
-      <button className="tm-secondary ms-2" onClick={()=>run('tokens')}>Muat ulang</button>
-      {token&&<div className="alert alert-info mt-2">Salin sekarang, token hanya ditampilkan sekali.<code className="d-block text-break my-2">{token}</code>
-        <button className="tm-secondary" onClick={()=>navigator.clipboard.writeText(token)}>Salin token</button> <button className="tm-secondary" onClick={()=>setToken('')}>Tutup</button></div>}
-      {items.map(t=><div className="border-top py-2 d-flex flex-wrap justify-content-between gap-2" key={t.id}>
-        <div>••••{t.suffix} · {t.alias||accounts.find(a=>a.id===t.account)?.address}<br/><small>{t.delivered?'Pesan diterima':t.activated?'Menunggu pesan':'Belum dipakai'} · sampai {new Date(t.expires).toLocaleString('id-ID')}</small></div>
-        <button className="btn btn-outline-danger" onClick={()=>run('revoke',{id:t.id})}>Cabut</button></div>)}
+      {features?.mail_tokens&&<>
+        <button className="tm-secondary" onClick={()=>configureAlias()}><i className="bi bi-plus-lg" aria-hidden="true"/>Buat alias dengan token</button>
+        {chosen&&!chosen.tokenRequired&&<div className="mt-3 border-top pt-3"><p>Alias ini masih menggunakan akses {chosen.hasPin?'PIN':'terbuka'}. Periksa filter dan simpan perubahan ke mode token. {chosen.hasPin&&'PIN lama akan dihapus.'}</p>
+          <button className="tm-primary" onClick={()=>configureAlias(chosen)}>Atur akses Token TMail</button></div>}
+        {!chosen&&<p className="mt-3 mb-0">Belum ada alias? Buat alamat, pilih aturan email, lalu klik <strong>Simpan &amp; kelola token</strong>.</p>}
+      </>}
+      {chosen?.tokenRequired&&<><h3 className="h6 fw-bold mt-4">2. Buat dan bagikan token</h3>
+        <TokenPanel key={chosen.address} address={chosen.address} enabled={features?.mail_tokens} quota={features?.token_limit} call={call}/></>}
     </section>}
     {section!=='mail'&&<nav className="d-flex flex-wrap gap-2 mb-3" aria-label="Outlook Reader">
       {[['reader','Akun'],['reader-inbox','Kotak Masuk'],['reader-log','Log Pesan']].map(([key,label])=><button key={key}
-        className={section===key?'tm-primary':'tm-secondary'} aria-current={section===key?'page':undefined}
+        className={`text-start justify-content-start ${section===key?'tm-primary':'tm-secondary'}`} aria-current={section===key?'page':undefined}
         onClick={()=>{setNotice('');setError('');navigate(key);}}>{label}</button>)}
     </nav>}
     {section==='reader'&&<section className="tm-card p-3">
       <h2 className="h5 fw-bold">Akun terhubung · {accounts.length}/{features?.account_limit}</h2>
-      <p>Impor akun, buka kotak masuknya, lalu atur filter jika diperlukan. Untuk berbagi satu pesan baru, pilih akun di menu Token sekali pakai.</p>
+      <p>Impor akun, periksa kotak masuk, lalu pilih <strong>Kelola token</strong> di alamat yang ingin dibagikan. Riwayat lengkap hanya bisa dibaca admin.</p>
       {features?.outlook?<details open={!accounts.length}><summary className="fw-bold">Impor atau perbarui akun</summary><form className="mt-2" onSubmit={importAccount} autoComplete="off">
         <label className="w-100">Impor akun Outlook atau Hotmail
           <input name="credential" className="form-control my-2" type="password" required autoComplete="off" maxLength={17000} aria-describedby="reader-format"/>
@@ -174,10 +238,12 @@ export default function Mail({request,aliases,features,section,navigate}) {
       {accounts.map(a=><div className="border-top mt-3 pt-3" key={a.id}><strong>{a.address}</strong>
         <SyncStatus account={a}/>
         <div className="d-flex flex-wrap gap-2">
-        <button className="tm-primary" onClick={()=>openInbox(a.id)}>Buka kotak masuk</button>
+        <button className="tm-secondary text-start" onClick={()=>openInbox(a.id)}><i className="bi bi-inbox" aria-hidden="true"/>Buka kotak masuk</button>
+        <button className="tm-primary" aria-expanded={expanded===a.id} onClick={()=>setExpanded(expanded===a.id?'':a.id)}><i className="bi bi-key" aria-hidden="true"/>{expanded===a.id?'Tutup panel token':'Kelola token'}</button>
         {syncButton(a)}
         <button className="btn text-danger" onClick={()=>confirm('Hapus akun, token, dan seluruh riwayat akun ini?')&&run('remove',{id:a.id})}>Hapus akun</button>
         </div>
+        {expanded===a.id&&<TokenPanel address={a.address} account={a.id} enabled={features?.outlook} quota={features?.token_limit} call={call}/>}
         <Filters account={a} save={filters=>run('filter',{id:a.id,filters})}/>
       </div>)}
     </section>}

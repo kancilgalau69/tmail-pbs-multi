@@ -147,11 +147,13 @@ Cek respons `processed` dan `failed`. Antrean memproses maksimal 10 item per pan
 
 Terapkan migrasi katalog dan email sebelum menjalankan versi baru. Kedua sakelar dalam **Paket & Harga** mula-mula mati. Aktifkan hak jenis paket dan sakelar layanan yang dibutuhkan. Batas token menunggu berlaku bersama per website. Pergantian paket saat pembayaran langsung mengganti hak akses dan mengakhiri sesi paket lama; perpanjangan paket yang sama mempertahankan sesi aktif. Alias token tidak berubah menjadi alias terbuka.
 
-Outlook Reader mengikuti format impor repo: `email:password:refresh_token:client_id` atau `email|password|refresh_token|client_id`. Di **Token & Outlook**, masukkan satu akun per impor. Kolom password diabaikan di browser dan boleh kosong. Gunakan refresh token dan client ID pasangannya yang sudah memiliki izin baca email Microsoft Graph. Tidak perlu mendaftarkan aplikasi baru, mengatur callback, atau memasang client secret. Impor ulang alamat yang sama untuk memperbarui koneksi tanpa menghapus riwayat atau filter.
+Untuk membuat token TMail, buka **Token TMail** dan pilih alias. Jika akses alias masih terbuka atau memakai PIN, pilih **Atur akses Token TMail** lalu **Simpan & kelola token**. Setelah membuat token, bagikan tautan alias dan token ke penerima. Penerima perlu mengaktifkan token sebelum meminta email baru.
+
+Outlook Reader mengikuti format impor repo: `email:password:refresh_token:client_id` atau `email|password|refresh_token|client_id`. Di **Akun Outlook**, masukkan satu akun per impor. Kolom password diabaikan di browser dan boleh kosong. Gunakan refresh token dan client ID pasangannya yang sudah memiliki izin baca email Microsoft Graph. Tidak perlu mendaftarkan aplikasi baru, mengatur callback, atau memasang client secret. Impor ulang alamat yang sama untuk memperbarui koneksi tanpa menghapus riwayat atau filter. Gunakan **Kelola token** di akun yang dipilih untuk membuat atau mencabut token Outlook.
 
 Simpan `OUTLOOK_KEY` (32 byte acak berformat Base64) di penyimpanan rahasia server untuk mengenkripsi kredensial tiap akun. Gunakan kunci yang sama untuk semua replika dan simpan cadangan aman. Jangan catat isi permintaan impor, header, atau respons API email.
 
-Jadwalkan POST terpisah setiap menit ke `/api/platform/reader-cron` pada domain utama dengan autentikasi `Bearer` yang sama seperti cron domain. Endpoint mengambil hingga 8 akun per panggilan dengan penguncian agar pekerjaan tidak tumpang tindih. Sinkronisasi awal membaca Inbox secara bertahap; cek waktu sinkronisasi dan riwayat di **Token & Outlook**. Tidak ada akun bawaan. Halaman publik berada di `/outlook` pada website pelanggan.
+Jadwalkan POST terpisah setiap menit ke `/api/platform/reader-cron` pada domain utama dengan autentikasi `Bearer` yang sama seperti cron domain. Endpoint mengambil hingga 8 akun per panggilan dengan penguncian agar pekerjaan tidak tumpang tindih. Sinkronisasi awal membaca Inbox secara bertahap; cek waktu sinkronisasi di **Akun Outlook** dan riwayat di **Kotak Masuk Outlook**. Tidak ada akun bawaan. Halaman publik berada di `/outlook` pada website pelanggan.
 
 ## 4. Pelanggan dan tes penerimaan
 

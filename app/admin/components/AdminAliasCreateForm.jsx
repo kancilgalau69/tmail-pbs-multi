@@ -38,7 +38,7 @@ export default function AdminAliasCreateForm({
       </div>
       <div className="p-4">
         <div className="d-flex align-items-center gap-2 mb-4" style={{ fontSize: '0.8rem', color: 'var(--bs-secondary-color)' }}>
-          {['1. Alamat', '2. PIN (opsional)', '3. Aturan Email'].map((step, index) => (
+          {['1. Alamat', '2. Akses', '3. Aturan Email'].map((step, index) => (
             <span key={step} className="d-flex align-items-center gap-2">
               {index > 0 && <i className="bi bi-chevron-right" style={{ fontSize: '0.65rem' }} />}
               <span className={index === 2 ? 'text-primary fw-bold' : 'fw-semibold'}>{step}</span>
@@ -76,9 +76,10 @@ export default function AdminAliasCreateForm({
           <label className="form-label fw-bold mb-2" style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--bs-secondary-color)' }}><i className="bi bi-shield-lock me-1" />2. Akses inbox</label>
           <select className="form-select mb-2" value={mode} onChange={e=>setMode(e.target.value)}>
             <option value="open">Terbuka</option><option value="pin">PIN</option>
-            {(tokens||mode==='token') && <option value="token">Token sekali pakai</option>}
+            {(tokens||mode==='token') && <option value="token">Token TMail · satu pesan baru</option>}
           </select>
-          {mode==='token' && <p>Pesan baru dibagikan sesuai urutan aktivasi. Buat token di menu Token &amp; Outlook. Pesan yang dilindungi tetap privat bila mode diubah.</p>}
+          {mode==='token' && <p>{tokens?'Simpan alias untuk membuka halaman Token TMail. Buat satu token per penerima. Hanya pesan baru setelah aktivasi yang bisa dibaca.':'Token TMail tidak aktif. Alias tetap terkunci.'}</p>}
+          {mode==='open'&&<p className="small">Siapa pun yang mengetahui alamat ini dapat membuka kotak masuk tanpa PIN atau token.</p>}
           {mode==='pin' && <><input className="form-control" value={aliasPin} onChange={(e) => setAliasPin(e.target.value)} placeholder="Kosongkan untuk mempertahankan PIN lama" type="text" autoComplete="off" style={{ maxWidth: 360, letterSpacing: '0.1em' }} />
           <small className="text-muted d-block mt-1">User harus memasukkan PIN ini untuk membuka inbox alias.</small></>}
         </section>
@@ -97,7 +98,7 @@ export default function AdminAliasCreateForm({
         </section>
 
         <div className="d-flex gap-2 mt-4" style={{ flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" style={{ borderRadius: '10px', padding: '0.6rem 1.25rem', fontWeight: 600, fontSize: '0.9rem' }} onClick={onSave} disabled={loading || !aliasFormAddress.includes('@')}><i className="bi bi-floppy me-2" />Simpan Alias</button>
+          <button className="btn btn-primary" style={{ borderRadius: '10px', padding: '0.6rem 1.25rem', fontWeight: 600, fontSize: '0.9rem' }} onClick={onSave} disabled={loading || !aliasFormAddress.includes('@')}><i className="bi bi-floppy me-2" />{mode==='token'&&tokens?'Simpan & kelola token':'Simpan Alias'}</button>
           <button className="btn btn-outline-primary" style={{ borderRadius: '10px', padding: '0.6rem 1rem', fontWeight: 600, fontSize: '0.9rem' }} type="button" onClick={onGenerateAlias}><i className="bi bi-shuffle me-1" />Acak</button>
           <button className="btn btn-outline-secondary" style={{ borderRadius: '10px', padding: '0.6rem 1rem', fontWeight: 600, fontSize: '0.9rem' }} onClick={onReset}><i className="bi bi-eraser me-1" />Reset</button>
         </div>
