@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { platform, user, superAdmin, base, local, hostOf, origin, siteHost, digest, sessionName, cookieSettings, result, resolveSite, HttpError, limit } from '@/lib/server/platform';
 import { processQueue } from '@/lib/server/domains';
 import { adminBilling,callback,checkout,maintainBilling,ownerBilling,verifyOrder } from '@/lib/server/billing';
-import { packages,savePackage,savePayment,approvePayment } from '@/lib/server/billing';
+import { plans,switches,saveFeatures,packages,savePackage,savePayment,approvePayment } from '@/lib/server/billing';
 import { configured, MerchantAccessError, verifyMerchant } from '@/lib/server/tokopay.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,7 @@ export async function GET(request,{params}) {
       const site=await ownerSite(request,host);
       const info = await result(platform().from('site_directory').select('email,plan,domain_limit').eq('id',site.id).single());
       if (action==='billing') return json(await ownerBilling(site));
-      return json({...info,enabled:site.enabled,suspended:site.status!=='active',periodEnd:site.subscriptions.period_end,checkout:site.subscriptions.status==='expired'||!!site.subscriptions.period_end});
+      return json({...info,features:site.features,enabled:site.enabled,suspended:site.status!=='active',periodEnd:site.subscriptions.period_end,checkout:site.subscriptions.status==='expired'||!!site.subscriptions.period_end});
     }
     if (!['sites','payments'].includes(action)) throw new HttpError(404,'Tidak ditemukan');
     await superAdmin(request);
@@ -48,7 +48,7 @@ export async function GET(request,{params}) {
     ]);
     const domains = sites.length?await result(platform().from('app_domains').select('tenant_id,name,step,last_error,active,web_ready,ready_at').in('tenant_id',sites.map(site=>site.id))):[];
     const periods=sites.length?await result(platform().from('subscriptions').select('tenant_id,period_end').in('tenant_id',sites.map(s=>s.id))):[];
-    return json({sites:sites.map(site=>({...site,periodEnd:periods.find(p=>p.tenant_id===site.id)?.period_end,url:origin(siteHost(site)),domains:domains.filter(d=>d.tenant_id===site.id)})),events,packages:await packages(true)});
+    return json({sites:sites.map(site=>({...site,periodEnd:periods.find(p=>p.tenant_id===site.id)?.period_end,url:origin(siteHost(site)),domains:domains.filter(d=>d.tenant_id===site.id)})),events,plans:await plans(),switches:await switches(),packages:await packages(true)});
   } catch(e) { return error(e); }
 }
 
@@ -62,8 +62,9 @@ export async function POST(request,{params}) {
       await callback(await request.json().catch(()=>null));
       return json({status:true});
     }
-    if (action==='cron' || action==='billing-cron' || action==='verify-merchant') {
+    if (action==='reader-cron' || action==='cron' || action==='billing-cron' || action==='verify-merchant') {
       if (host!==base || !process.env.CRON_SECRET || request.headers.get('authorization')!==`Bearer ${process.env.CRON_SECRET}`) throw new HttpError(403,'Ditolak');
+      if (action==='reader-cron') return json(await (await import('@/lib/server/outlook')).syncDue());
       if (action==='verify-merchant') {
         await limit('tokopay:merchant',4);
         if (!configured()) return json({merchant:'missing'});
@@ -78,14 +79,15 @@ export async function POST(request,{params}) {
     }
     if (request.headers.get('origin')!==origin(host) || !request.headers.get('content-type')?.startsWith('application/json')) throw new HttpError(403,'Origin tidak sesuai');
     const body = await request.json();
-    if (['grant','reconcile','save-package','save-payment','approve-payment'].includes(action)) {
+    if (['save-plan','save-switches','grant','reconcile','save-package','save-payment','approve-payment'].includes(action)) {
       const actor=await superAdmin(request);
+      if (action==='save-plan'||action==='save-switches') return json(await saveFeatures(actor,body,action==='save-switches'));
       if (action==='save-payment') return json(await savePayment(actor,body));
       if (action==='approve-payment') return json(await approvePayment(actor,body));
       if (action==='save-package') return json(await savePackage(actor,body));
       if (action==='reconcile') return json({state:await verifyOrder(body.ref)});
-      if (!(await packages()).some(p=>p.months===body.months)) throw new HttpError(400,'Paket tidak aktif.');
-      await result(db.rpc('extend_access',{p_site:body.id,p_months:body.months,p_ref:null,p_actor:actor.id}));
+      if (!(await packages()).some(p=>p.months===body.months && p.plan===body.plan)) throw new HttpError(400,'Paket tidak aktif.');
+      await result(db.rpc('extend_plan',{p_plan:body.plan,p_site:body.id,p_months:body.months,p_ref:null,p_actor:actor.id}));
       return json({ok:true});
     }
     if (action==='checkout' || action==='check-payment') {
@@ -96,8 +98,8 @@ export async function POST(request,{params}) {
     }
     if (action==='manage') {
       const actor = await superAdmin(request);
-      const sub=await result(db.from('subscriptions').select('status,period_end').eq('tenant_id',body.id).single());
-      if ((sub.period_end || sub.status==='expired') && body.plan!=='pro') throw new HttpError(400,'Langganan menggunakan paket Pro.');
+      const sub=await result(db.from('subscriptions').select('status,period_end,plan').eq('tenant_id',body.id).single());
+      if ((sub.period_end || sub.status==='expired') && body.plan!==sub.plan) throw new HttpError(400,'Gunakan perpanjangan untuk mengubah jenis paket.');
       await result(db.rpc('manage_site',{p_id:body.id,p_actor:actor.id,p_status:body.status,p_plan:body.plan}));
       return json({ok:true});
     }

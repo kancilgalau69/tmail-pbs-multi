@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import TokenInbox from './TokenInbox';
 import Link from 'next/link';
 import { Brand } from '../Workspace';
 
@@ -80,7 +81,7 @@ function formatMessageDate(value) {
   });
 }
 
-export default function HomePage({ initialAlias = '' }) {
+export default function HomePage({ initialAlias = '',outlook=false }) {
   useBootstrap();
   const [address, setAddress] = useState('');
   const [localPart, setLocalPart] = useState(() => randomAlias());
@@ -97,6 +98,7 @@ export default function HomePage({ initialAlias = '' }) {
   const [theme, setTheme] = useState('blue');
   const [otpNotification, setOtpNotification] = useState(null);
   const [notifPermission, setNotifPermission] = useState('default');
+  const [locked,setLocked]=useState('');
   const [pinRequired, setPinRequired] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinVerified, setPinVerified] = useState(false);
@@ -336,7 +338,7 @@ export default function HomePage({ initialAlias = '' }) {
   }
 
   async function copyToClipboard(text, options = {}) {
-    const { successToast = 'âœ“ Copied to clipboard' } = options;
+    const { successToast = 'Teks disalin' } = options;
     try {
       // Method 1: Modern Clipboard API (desktop + some mobile browsers)
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -364,11 +366,11 @@ export default function HomePage({ initialAlias = '' }) {
       if (success) {
         setToast(successToast);
       } else {
-        setToast('âœ— Copy failed');
+        setToast('Gagal menyalin');
       }
     } catch (err) {
       console.error('Copy failed:', err);
-      setToast('âœ— Copy failed');
+      setToast('Gagal menyalin');
     }
   }
 
@@ -381,10 +383,10 @@ export default function HomePage({ initialAlias = '' }) {
     ].join('\n');
     const otp = pickOtpFromText(base);
     if (!otp) {
-      setToast(options.notFoundToast || 'âœ— OTP not found');
+      setToast(options.notFoundToast || 'OTP tidak ditemukan');
       return;
     }
-    await copyToClipboard(otp, { successToast: options.successToast || 'âœ“ OTP copied' });
+    await copyToClipboard(otp, { successToast: options.successToast || 'OTP disalin' });
   }
 
   async function copyOtpFromDetail() {
@@ -397,10 +399,10 @@ export default function HomePage({ initialAlias = '' }) {
     ].join('\n');
     const otp = pickOtpFromText(combined);
     if (!otp) {
-      setToast('âœ— OTP not found');
+      setToast('OTP tidak ditemukan');
       return;
     }
-    await copyToClipboard(otp, { successToast: 'âœ“ OTP copied' });
+    await copyToClipboard(otp, { successToast: 'OTP disalin' });
   }
 
   async function registerAlias(addr) {
@@ -437,6 +439,11 @@ export default function HomePage({ initialAlias = '' }) {
       const res = await fetch(url,{headers:{'x-inbox-pin':pinParam}});
       const data = await res.json().catch(() => ({}));
 
+      if (currentAddr!==currentAddressRef.current) return;
+      if (data.code==='TOKEN_REQUIRED') {
+        setMessages([]);setDetail(null);setLocked(currentAddr);setLoading(false);return;
+      }
+      if (res.ok) setLocked('');
       // Handle PIN required or wrong PIN
       if (res.status === 401 && (data?.error || '').toLowerCase().includes('pin')) {
         setPinRequired(true);
@@ -531,6 +538,7 @@ export default function HomePage({ initialAlias = '' }) {
     if (!address || !address.includes('@')) return undefined;
 
     // Set current address ref FIRST — this is used by refreshInbox to discard stale responses
+    setLocked('');
     currentAddressRef.current = address;
 
     // Clear old messages immediately when alias changes
@@ -592,6 +600,12 @@ export default function HomePage({ initialAlias = '' }) {
         const data = await res.json();
         const active = (data.domains || []).map((d) => d.name);
         setDomains(active);
+        const [local,domain]=initialAlias.split('@');
+        if (local && active.includes(domain)) {
+          setLocalPart(local);
+          setSelectedDomain(domain);
+          return;
+        }
         if (active.length > 0) {
           // ensure selectedDomain is valid
           setSelectedDomain(current => active.includes(current) ? current : active[0]);
@@ -603,24 +617,13 @@ export default function HomePage({ initialAlias = '' }) {
       }
     }
     loadDomains();
-  }, []);
+  }, [initialAlias]);
 
   useEffect(() => {
     if (!selectedDomain) return;
     const newAddr = `${localPart}@${selectedDomain}`;
     setAddress(newAddr);
   }, [localPart, selectedDomain]);
-
-  // Handle initialAlias from URL (e.g. /user@domain.com)
-  useEffect(() => {
-    if (!initialAlias || !domains.includes(initialAlias.split('@')[1])) return;
-    const [local, domain] = initialAlias.split('@');
-    if (local && domain) {
-      setLocalPart(local);
-      setSelectedDomain(domain);
-      setAddress(initialAlias);
-    }
-  }, [initialAlias,domains]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -655,7 +658,7 @@ export default function HomePage({ initialAlias = '' }) {
   const noDomains=domainsLoaded && !domains.length;
   return (
     <div className="tm-inbox" style={{ background: t.pageBg }}>
-      <header className="tm-bar"><Brand/><Link href="/admin" className="tm-secondary"><i className="bi bi-grid" aria-hidden="true"/> Dashboard</Link></header>
+      <header className="tm-bar flex-wrap py-2"><Brand/><div>{outlook && <a href="/outlook" className="tm-secondary">Outlook Reader</a>}<Link href="/admin" aria-label="Dashboard" className="tm-secondary"><i className="bi bi-grid" aria-hidden="true"/><span> Dashboard</span></Link></div></header>
       {/* â”€â”€ Inbox item hover style â”€ */}
       <style>{`
         .inbox-msg-item { background: ${t.cardBg}; transition: background 0.15s; }
@@ -872,7 +875,8 @@ export default function HomePage({ initialAlias = '' }) {
               {/* Messages */}
               <div style={{ minHeight: 190 }}>
                 {/* PIN Required Prompt */}
-                {pinRequired && !pinVerified && (
+                {locked===address && address && <TokenInbox key={address} alias={address}/>}
+                {!locked && pinRequired && !pinVerified && (
                   <div style={{ padding: '2.5rem 1.5rem', textAlign: 'center' }}>
                     <div style={{
                       width: 56, height: 56, borderRadius: '14px', margin: '0 auto 1rem',
@@ -925,7 +929,7 @@ export default function HomePage({ initialAlias = '' }) {
                   </div>
                 )}
 
-                {!pinRequired || pinVerified ? (<>
+                {!locked && (!pinRequired || pinVerified) ? (<>
                 {loading && messages.length === 0 && (
                   <div style={{ padding: '3.5rem 1.5rem', textAlign: 'center', color: t.textMuted }}>
                     <div className="spinner-border spinner-border-sm mb-2" role="status">

@@ -6,7 +6,7 @@ export default function AdminAliasCreateForm({
   aliasFormAddress,
   aliasKeywordIncludes,
   aliasCustomRegex,
-  aliasPin,
+  mode,setMode,tokens,aliasPin,
   aliasSenderIncludes,
   aliasSubjectExact,
   aliasSubjectExcludes,
@@ -73,9 +73,14 @@ export default function AdminAliasCreateForm({
         </section>
 
         <section className="mb-4">
-          <label className="form-label fw-bold mb-2" style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--bs-secondary-color)' }}><i className="bi bi-shield-lock me-1" />2. PIN Proteksi (Opsional)</label>
-          <input className="form-control" value={aliasPin} onChange={(e) => setAliasPin(e.target.value)} placeholder="Kosongkan jika tidak pakai" type="text" autoComplete="off" style={{ maxWidth: 360, letterSpacing: '0.1em' }} />
-          <small className="text-muted d-block mt-1">User harus memasukkan PIN ini untuk membuka inbox alias.</small>
+          <label className="form-label fw-bold mb-2" style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--bs-secondary-color)' }}><i className="bi bi-shield-lock me-1" />2. Akses inbox</label>
+          <select className="form-select mb-2" value={mode} onChange={e=>setMode(e.target.value)}>
+            <option value="open">Terbuka</option><option value="pin">PIN</option>
+            {(tokens||mode==='token') && <option value="token">Token sekali pakai</option>}
+          </select>
+          {mode==='token' && <p>Pesan baru dibagikan sesuai urutan aktivasi. Buat token di menu Token &amp; Outlook. Pesan yang dilindungi tetap privat bila mode diubah.</p>}
+          {mode==='pin' && <><input className="form-control" value={aliasPin} onChange={(e) => setAliasPin(e.target.value)} placeholder="Kosongkan untuk mempertahankan PIN lama" type="text" autoComplete="off" style={{ maxWidth: 360, letterSpacing: '0.1em' }} />
+          <small className="text-muted d-block mt-1">User harus memasukkan PIN ini untuk membuka inbox alias.</small></>}
         </section>
 
         <section>

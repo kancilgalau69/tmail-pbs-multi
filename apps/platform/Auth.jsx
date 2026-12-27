@@ -73,9 +73,9 @@ export default function Auth({domain,consoleMode,signup,session,error,busy,submi
         </div> : confirmation.pendingEmail && !session ? <Confirmation {...confirmation} error={error} busy={busy}/> : <form onSubmit={submit}>
           <h1>{title}</h1>
           <p>{session?session.user.email:consoleMode?'Gunakan akun pengelola platform untuk masuk.':!signup?'Masuk untuk mengelola website email Anda.':paymentsReady?'Verifikasi email dahulu, lalu bayar lewat QRIS di dashboard.':'QRIS belum tersedia. Setelah verifikasi email, hubungi pengelola Emailqu.ID untuk aktivasi manual.'}</p>
-          {signup && !consoleMode && <><label htmlFor="months">Emailqu.ID Pro · Pilih durasi</label>
+          {signup && !consoleMode && <><label htmlFor="months">Pilih paket dan durasi</label>
             <select id="months" className="form-select" value={months} onChange={e=>setMonths(Number(e.target.value))}>
-              {offers.map(p=><option key={p.months} value={p.months}>{p.name} · {p.months} bulan · {rupiah(p.amount)}</option>)}
+              {offers.map(p=><option key={p.id} value={p.id}>{p.title} · {p.name} · {p.months} bulan · {rupiah(p.amount)}</option>)}
             </select></>}
           {error && <div className="alert alert-warning" role="alert">{error}</div>}
           {!session && <>

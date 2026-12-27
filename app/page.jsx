@@ -10,6 +10,6 @@ export default async function Home() {
   const host=hostOf(await headers());
   if (host===base) return <Landing domain={base} offers={await packages()} paymentsReady={(await paymentSettings()).available}/>;
   if (host===`console.${base}`) return <Portal domain={base} consoleMode/>;
-  await website();
-  return <Inbox/>;
+  const site=await website();
+  return <Inbox outlook={!!site.features?.outlook}/>;
 }

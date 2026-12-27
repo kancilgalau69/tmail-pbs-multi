@@ -1,5 +1,5 @@
 'use client';
-import { useState,useEffect } from 'react';
+import { useState,useEffect,useEffectEvent } from 'react';
 import Auth from './Auth';
 import Console from './Console';
 import { supabase } from '@/lib/supabaseClient';
@@ -18,7 +18,7 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [sites,setSites]=useState(null);
-  const [months,setMonths]=useState(offers[0]?.months);
+  const [months,setMonths]=useState(offers[0]?.id);
   const [events,setEvents]=useState([]);
   const [payments,setPayments]=useState(null);
   const [page,setPage]=useState(0);
@@ -40,14 +40,14 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
   }
   async function load(token,index=0) {
     const [data,billing]=await Promise.all([request(`sites?page=${index}`,token),request(paymentQuery(paymentPage),token)]);
-    setPayments({...billing,packages:data.packages});
+    setPayments({...billing,plans:data.plans,switches:data.switches,packages:data.packages});
     setSites(data.sites); setEvents(data.events); setPage(index);
   }
   async function perform(fn) {
     setBusy(true); setError('');
     try { await fn(); return true; } catch(e) { setError(e.message==='Invalid login credentials'?'Email atau kata sandi salah.':e.message==='Failed to fetch'?'Koneksi terputus. Coba lagi.':e.message); return false; } finally { setBusy(false); }
   }
-  useEffect(()=>{
+  const restoreSession=useEffectEvent(()=>{
     const params=new URLSearchParams(window.location.hash.slice(1));
     if (!consoleMode && !signup && params.has('confirm')) {
       setConfirmationToken(params.get('confirm'));
@@ -56,13 +56,16 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
     if (!consoleMode && params.get('error_code')==='otp_expired') {
       setError('Tautan sudah digunakan atau kedaluwarsa. Coba masuk jika email sudah dikonfirmasi, atau minta tautan baru.');
     }
-    const selection=Number(new URLSearchParams(window.location.search).get('bulan'));
-    if (offers.some(p=>p.months===selection)) setMonths(selection);
+    const selection=Number(new URLSearchParams(window.location.search).get('paket'));
+    if (offers.some(p=>p.id===selection)) setMonths(selection);
     supabase.auth.getSession().then(({data})=>{
       if (!data.session) return;
       setSession(data.session);
       if (consoleMode) perform(()=>load(data.session.access_token));
     });
+  });
+  useEffect(()=>{
+    restoreSession();
   },[consoleMode,signup]);
   function confirmEmail() {
     if (busy || !confirmationToken) return;
@@ -102,7 +105,7 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
       let auth=session;
       if (!auth) {
         const credentials={email:form.get('email'),password:form.get('password')};
-        const {data,error}=signup?await supabase.auth.signUp({...credentials,options:{data:{slug,months},emailRedirectTo:window.location.origin+'/login'}}):await supabase.auth.signInWithPassword(credentials);
+        const {data,error}=signup?await supabase.auth.signUp({...credentials,options:{data:{slug,offer:months},emailRedirectTo:window.location.origin+'/login'}}):await supabase.auth.signInWithPassword(credentials);
         if (signup && error) {
           const message=emailLimitMessage(error);
           if (message) throw new Error(message);
@@ -121,8 +124,8 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
       }
       if (consoleMode) return load(auth.access_token);
       const {url}=await request('open',auth.access_token,{slug:slug||auth.user.user_metadata.slug});
-      const selected=signup?months:auth.user.user_metadata.months;
-      window.location.assign(Number.isInteger(selected)?url.replace('#',`?bulan=${selected}#`):url);
+      const selected=signup?months:auth.user.user_metadata.offer;
+      window.location.assign(Number.isInteger(selected)?url.replace('#',`?paket=${selected}#`):url);
     });
   }
   async function change(site,status,plan) {
@@ -144,7 +147,7 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
       const {data}=await supabase.auth.getSession();
       if (!data.session) throw new Error('Sesi berakhir. Silakan masuk kembali.');
       const billing=await request(paymentQuery(filters),data.session.access_token);
-      setPayments({...billing,packages:payments.packages});
+      setPayments({...billing,plans:payments.plans,switches:payments.switches,packages:payments.packages});
       setPaymentPage(filters);
     })}
     billingAction={(action,body)=>perform(async()=>{

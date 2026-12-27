@@ -143,6 +143,16 @@ curl --fail-with-body -X POST https://layanan.id/api/platform/cron -H "Authoriza
 
 Cek respons `processed` dan `failed`. Antrean memproses maksimal 10 item per panggilan; setelah 10 kegagalan gunakan pemeriksaan manual. Domain `ready` tidak dicek berkala oleh antrean: pantau delegasi NS, TLS, MX dan kesehatan pengiriman secara terpisah. Pantau juga ukuran database; belum ada kebijakan hapus otomatis untuk isi email.
 
+### Token TMail dan Outlook Reader
+
+Terapkan migrasi katalog dan email sebelum menjalankan versi baru. Kedua sakelar dalam **Paket & Harga** mula-mula mati. Aktifkan hak jenis paket dan sakelar layanan yang dibutuhkan. Batas token menunggu berlaku bersama per website. Pergantian paket saat pembayaran langsung mengganti hak akses dan mengakhiri sesi paket lama; perpanjangan paket yang sama mempertahankan sesi aktif. Alias token tidak berubah menjadi alias terbuka.
+
+Outlook Reader mengikuti format impor repo: `email:password:refresh_token:client_id` atau `email|password|refresh_token|client_id`. Di **Token & Outlook**, masukkan satu akun per impor. Kolom password diabaikan di browser dan boleh kosong. Gunakan refresh token dan client ID pasangannya yang sudah memiliki izin baca email Microsoft Graph. Tidak perlu mendaftarkan aplikasi baru, mengatur callback, atau memasang client secret. Impor ulang alamat yang sama untuk memperbarui koneksi tanpa menghapus riwayat atau filter.
+
+Simpan `OUTLOOK_KEY` (32 byte acak berformat Base64) di penyimpanan rahasia server untuk mengenkripsi kredensial tiap akun. Gunakan kunci yang sama untuk semua replika dan simpan cadangan aman. Jangan catat isi permintaan impor, header, atau respons API email.
+
+Jadwalkan POST terpisah setiap menit ke `/api/platform/reader-cron` pada domain utama dengan autentikasi `Bearer` yang sama seperti cron domain. Endpoint mengambil hingga 8 akun per panggilan dengan penguncian agar pekerjaan tidak tumpang tindih. Sinkronisasi awal membaca Inbox secara bertahap; cek waktu sinkronisasi dan riwayat di **Token & Outlook**. Tidak ada akun bawaan. Halaman publik berada di `/outlook` pada website pelanggan.
+
 ## 4. Pelanggan dan tes penerimaan
 
 1. Daftar di `/register`, pilih slug seperti `toko`, masuk lewat `/login` dan buka `https://toko.layanan.id/admin`. Satu pemilik mendapatkan satu website. Subdomain dapat segera diakses; inbox baru bisa menerima pesan setelah ada domain email aktif. Admin tetap menggunakan subdomain resmi. Gunakan host resmi juga untuk partner API dan kirim `X-API-Key`.

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 async function handleGET(request, { params }) {
   try {
     await requireAdmin(request);
-    const payload = await getMessageDetail(params.id);
+    const payload = await getMessageDetail((await params).id);
     return respond(payload);
   } catch (err) {
     return handleError(err);

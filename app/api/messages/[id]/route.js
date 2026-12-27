@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 async function handleGET(_request, { params }) {
   try {
-    const payload = await getMessageDetail(params.id, {alias:_request.headers.get('x-inbox-alias'),pin:_request.headers.get('x-inbox-pin')});
+    const payload = await getMessageDetail((await params).id, {alias:_request.headers.get('x-inbox-alias'),pin:_request.headers.get('x-inbox-pin')});
     return respond(payload);
   } catch (err) {
     return handleError(err);

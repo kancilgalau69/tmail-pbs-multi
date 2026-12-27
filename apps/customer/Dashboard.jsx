@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Workspace } from '../Workspace';
 import Billing from './Billing';
+import Mail from './Mail';
 import {dateWIB} from '@/lib/billing';
 import { useRouter } from 'next/navigation';
 import AdminMessageModal from '@/app/admin/AdminMessageModal';
@@ -69,6 +70,7 @@ export default function AdminPage() {
   const [aliasSenderIncludes, setAliasSenderIncludes] = useState('');
   const [aliasKeywordIncludes, setAliasKeywordIncludes] = useState('');
   const [aliasCustomRegex, setAliasCustomRegex] = useState('');
+  const [mode,setMode]=useState('open');
   const [aliasPin, setAliasPin] = useState('');
   const [aliasFilterMode, setAliasFilterMode] = useState('all');
   const [aliasListTab, setAliasListTab] = useState('all');
@@ -126,7 +128,7 @@ export default function AdminPage() {
       throw new Error(`${body.error || `Request failed with ${res.status}`}${suffix}`);
     }
     return res.json();
-  }, [accessToken]);
+  }, []);
 
   const loadAll = useCallback(async () => {
     if (!sessionChecked || !accessToken) return;
@@ -240,7 +242,7 @@ export default function AdminPage() {
         hits: a.hits || 0,
         active: a.active !== false,
         filterConfig: a.filterConfig || {},
-        pinHash: a.pinHash || null,
+        hasPin:a.hasPin,tokenRequired:a.tokenRequired,
         totalEmails: activity?.totalEmails || 0,
         latestSeenAt: activity?.latestSeenAt || null,
         latestSubject: activity?.latestSubject || '-',
@@ -574,11 +576,14 @@ export default function AdminPage() {
     setAliasSenderIncludes('');
     setAliasKeywordIncludes('');
     setAliasCustomRegex('');
+    setMode('open');
     setAliasPin('');
     setAliasFilterMode('all');
   }
 
   function editAliasFilter(row) {
+    setMode(row.tokenRequired?'token':row.hasPin?'pin':'open');
+    setAliasPin('');
     setAliasFormAddress(row.address || '');
     const cfg = row.filterConfig || {};
     setAliasSubjectExact((cfg.subjectExact || []).join(', '));
@@ -601,9 +606,11 @@ export default function AdminPage() {
       return;
     }
 
+    const prior=aliases.find(a=>a.address===address);
+    if ((prior?.tokenRequired||prior?.hasPin)&&mode==='open'&&!confirm(`Buka akses publik untuk ${address}?`)) return;
     const payload = {
       address,
-      pin: aliasPin.trim() || null,
+      mode, pin: mode==='pin'?aliasPin.trim():null,
       filterConfig: {
         subjectExact: splitFilterInput(aliasSubjectExact),
         subjectIncludes: splitFilterInput(aliasSubjectIncludes),
@@ -713,6 +720,7 @@ export default function AdminPage() {
   const navItems = !accountInfo?.enabled ? [billingMenu] : [
     { group:'Ruang kerja', key: 'overview', icon: 'bi-grid', label: 'Ringkasan' },
     { key: 'aliases', icon: 'bi-at', label: 'Alias' },
+    { key:'mail',icon:'bi-key',label:'Token & Outlook' },
     { key: 'inbox', icon: 'bi-inboxes', label: 'Kotak Masuk' },
     { key: 'logs', icon: 'bi-envelope-paper', label: 'Log email' },
     { group:'Pengaturan', key: 'domains', icon: 'bi-globe2', label: 'Domain' },
@@ -752,9 +760,10 @@ export default function AdminPage() {
             <i className="bi bi-plus-lg"/>{activeDomains.length?'Buat alias':'Tambah domain'}</button>}
         </div>
         {status==='disconnected' && <div className="alert alert-warning" role="alert">Data tidak dapat dimuat. Gunakan tombol Muat ulang untuk mencoba lagi.</div>}
+        {section==='mail' && <Mail request={fetchWithAdmin} features={accountInfo.features} aliases={aliases}/>}
         {section==='billing' && <Billing account={accountInfo} request={fetchWithAdmin}/>}
         {section==='overview' && <div className="tm-card p-3 mb-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
-          <strong><i className="bi bi-gem me-2"/> {accountInfo.plan.toUpperCase()} · {accountInfo.periodEnd?`Aktif hingga ${dateWIB(accountInfo.periodEnd)}`:'Akses lama tanpa batas waktu'}</strong>
+          <strong><i className="bi bi-gem me-2"/> {accountInfo.features?.title||accountInfo.plan.toUpperCase()} · {accountInfo.periodEnd?`Aktif hingga ${dateWIB(accountInfo.periodEnd)}`:'Akses lama tanpa batas waktu'}</strong>
           <button className="tm-secondary" onClick={()=>setSection('billing')}>Langganan <i className="bi bi-arrow-right"/></button>
         </div>}
         {section === 'overview' && (
@@ -780,7 +789,7 @@ export default function AdminPage() {
               aliasFormAddress={aliasFormAddress}
               aliasKeywordIncludes={aliasKeywordIncludes}
               aliasCustomRegex={aliasCustomRegex}
-              aliasPin={aliasPin}
+              mode={mode} setMode={setMode} tokens={accountInfo.features?.mail_tokens} aliasPin={aliasPin}
               aliasSenderIncludes={aliasSenderIncludes}
               aliasSubjectExact={aliasSubjectExact}
               aliasSubjectExcludes={aliasSubjectExcludes}
@@ -901,10 +910,11 @@ export default function AdminPage() {
                                 {hasActiveFilterConfig(row.filterConfig || {}) && (
                                   <span className="badge bg-primary-subtle text-primary">Filter</span>
                                 )}
-                                {row.pinHash && (
+                                {row.tokenRequired && <span className="badge text-bg-primary">Token</span>}
+                                {row.hasPin && (
                                   <span className="badge bg-warning-subtle text-warning">PIN</span>
                                 )}
-                                {!hasActiveFilterConfig(row.filterConfig || {}) && !row.pinHash && (
+                                {!hasActiveFilterConfig(row.filterConfig || {}) && !row.hasPin && !row.tokenRequired && (
                                   <span className="badge bg-secondary-subtle text-secondary">-</span>
                                 )}
                               </div>

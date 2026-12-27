@@ -13,7 +13,7 @@ export default function Billing({account,request}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [months,setMonths]=useState(null);
-  const selectedPackage=data?.packages.find(p=>p.months===months);
+  const selectedPackage=data?.packages.find(p=>p.id===months);
   const [time,setTime]=useState(Date.now);
   const pending=data?.invoices.find(row=>row.state==='pending');
   const pendingRef=pending?.ref;
@@ -22,11 +22,11 @@ export default function Billing({account,request}) {
   const end=data?.subscription.period_end;
 
   useEffect(()=>{
-    const selected=Number(new URLSearchParams(location.search).get('bulan'));
+    const selected=Number(new URLSearchParams(location.search).get('paket'));
     const controller=new AbortController();
     request('/api/platform/billing',{signal:controller.signal}).then(next=>{
       if (controller.signal.aborted) return;
-      setMonths(next.packages.some(item=>item.months===selected)?selected:next.packages[0]?.months);
+      setMonths(next.packages.some(item=>item.id===selected)?selected:next.packages[0]?.id);
       setData(next);
     }).catch(e=>{
       if (!controller.signal.aborted) setError(e.message);
@@ -71,7 +71,7 @@ export default function Billing({account,request}) {
     {!data ? <p role="status">{error?'Muat ulang untuk mencoba kembali.':'Memuat langganan…'}</p>:<>
       <section className={`tm-card ${styles.status}`}>
         <div><span className={styles.eyebrow}>STATUS LANGGANAN</span>
-          <h2>{data.enabled?`Emailqu.ID ${data.subscription.plan.toUpperCase()}`:end?'Langganan berakhir':'Aktifkan Emailqu.ID Pro'}</h2>
+          <h2>{data.enabled?`Emailqu.ID ${data.subscription.plans.title}`:end?'Langganan berakhir':'Aktifkan Emailqu.ID'}</h2>
           <p>{end?`${data.enabled?'Aktif hingga':'Berakhir pada'} ${dateWIB(end)}`:data.enabled?'Akses tanpa batas waktu.':'Bayar paket untuk mulai menggunakan inbox, domain, dan API.'}</p>
         </div>
         {updated?<a className="tm-primary" href="/admin">Buka dashboard <i className="bi bi-arrow-right" aria-hidden="true"/></a>:
@@ -102,21 +102,22 @@ export default function Billing({account,request}) {
       </section>:(!data.enabled || end) && !updated && <form className={`tm-card ${styles.card}`} onSubmit={e=>{
         e.preventDefault();
         if (!selectedPackage || !data.available || busy) return;
-        submit('checkout',{months,method:data.method,revision:selectedPackage.revision,phone:new FormData(e.currentTarget).get('phone')});
+        submit('checkout',{offer:months,months:selectedPackage.months,method:data.method,revision:selectedPackage.revision,phone:new FormData(e.currentTarget).get('phone')});
       }}>
         <h2>{data.enabled?'Perpanjang langganan':'Pilih durasi langganan'}</h2>
-        <p>Semua durasi mencakup hingga 25 domain khusus, alias email, inbox dengan PIN, dan akses API. Anda menyediakan domain email sendiri.</p>
-        <fieldset className={styles.options}><legend className="visually-hidden">Durasi paket</legend>{data.packages.map(p=><label key={p.months}>
-          <input type="radio" name="duration" checked={months===p.months} onChange={()=>setMonths(p.months)}/>
-          <span>{p.name} · {p.months} bulan<strong>{rupiah(p.amount)}</strong></span></label>)}</fieldset>
-        <p>{data.enabled?'Durasi baru ditambahkan ke sisa masa aktif. ':''}Bayar satu kali, tanpa perpanjangan otomatis.</p>
+        <p>Anda menyediakan domain email sendiri. Periksa fitur dan batas paket sebelum membayar.</p>
+        <fieldset className={styles.options}><legend className="visually-hidden">Durasi paket</legend>{data.packages.map(p=><label key={p.id}>
+          <input type="radio" name="duration" checked={months===p.id} onChange={()=>setMonths(p.id)}/>
+          <span>{p.title} · {p.name} · {p.months} bulan<strong>{rupiah(p.amount)}</strong></span></label>)}</fieldset>
+        {selectedPackage && <p>{[selectedPackage.tokens && 'Token TMail',selectedPackage.reader && `Outlook Reader (${selectedPackage.accountLimit} akun)`,(selectedPackage.tokens||selectedPackage.reader)&&`${selectedPackage.tokenLimit} token aktif`].filter(Boolean).join(' · ')||'Inbox biasa dan PIN'}</p>}
+        <p>{data.enabled?'Durasi baru ditambahkan ke sisa masa aktif. ':''}Paket pilihan berlaku segera setelah pembayaran, termasuk jika Anda berganti paket. Bayar satu kali tanpa perpanjangan otomatis.</p>
         {!selectedPackage?<p role="status">Pilih paket yang tersedia untuk melanjutkan.</p>:data.available && data.method==='static'?<>
           <p><b>QRIS Statis:</b> harga paket ditambah kode unik Rp1–Rp999. Total akan ditampilkan sebelum bayar. Konfirmasi melalui WhatsApp setelah pembayaran.</p>
           <button className="tm-primary" disabled={busy}>{busy?'Membuat tagihan…':'Buat tagihan QRIS'}</button>
         </>:data.available?<><label htmlFor="phone" className="fw-bold mb-2">Nomor HP untuk Tokopay</label>
           <input className="form-control mb-3" id="phone" name="phone" type="tel" autoComplete="tel" pattern="(08|[+]?628)[0-9]{7,12}" placeholder="081234567890" required/>
           <button className="tm-primary" disabled={busy}>{busy?'Membuat tagihan…':`Buat QRIS · ${rupiah(selectedPackage.amount)}`}</button>
-        </>:<div className="alert alert-warning mb-0">QRIS belum tersedia. Hubungi pengelola Emailqu.ID untuk aktivasi manual dan sebutkan website <b>{location.hostname}</b> serta paket <b>{selectedPackage.name} · {months} bulan</b>.</div>}
+        </>:<div className="alert alert-warning mb-0">QRIS belum tersedia. Hubungi pengelola Emailqu.ID untuk aktivasi manual dan sebutkan website <b>{location.hostname}</b> serta paket <b>{selectedPackage.title} · {selectedPackage.name} · {selectedPackage.months} bulan</b>.</div>}
       </form>}
       <section className={`tm-card ${styles.card}`}><h2>Riwayat pembayaran</h2>
         {!data.invoices.length && <p>Belum ada tagihan.</p>}

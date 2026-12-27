@@ -73,13 +73,13 @@ export default function Landing({domain,paymentsReady,offers}) {
         <div>{benefits.map(([icon,title,text])=><article key={icon}><i className={`bi bi-${icon}`}/><h3>{title}</h3><p>{text}</p></article>)}</div>
       </section>
       <section className={`${styles.wrap} ${styles.pricing}`} id="harga">
-        <h2>Pilih masa aktif Emailqu.ID Pro</h2>
-        <p>Harga untuk seluruh masa aktif. Semua paket mendapatkan fitur Pro yang sama.</p>
-        <div>{offers.map(({months,name,amount},index)=><article key={months}>
-          <h3>{name}</h3><strong>{rupiah(amount)}</strong>
+        <h2>Pilih paket dan masa aktif</h2>
+        <p>Harga untuk seluruh masa aktif. Bandingkan fitur dan kapasitas di bawah ini.</p>
+        <div>{offers.map(({id,title,months,name,amount,tokens,reader,tokenLimit,accountLimit},index)=><article key={id}>
+          <h3>{title} · {name}</h3><strong>{rupiah(amount)}</strong>
           <p>Masa aktif {months} bulan</p>
-          <ul>{['Satu website dengan subdomain sendiri','Hingga 25 domain khusus','Inbox, alias, dan perlindungan PIN','Kunci API untuk integrasi'].map(text=><li key={text}><i className="bi bi-check-lg"/>{text}</li>)}</ul>
-          <a className={index===Math.floor(offers.length/2)?'tm-primary':'tm-secondary'} href={`/register?bulan=${months}`}>Pilih {months} bulan <i className="bi bi-arrow-right"/></a>
+          <ul>{['Satu website dengan subdomain sendiri','Hingga 25 domain khusus','Inbox, alias, dan perlindungan PIN','Kunci API untuk integrasi',...(tokens?['Token TMail']:[]),...(reader?[`Outlook Reader · ${accountLimit} akun`]:[]),...(tokens||reader?[`${tokenLimit} token aktif`]:[])].map(text=><li key={text}><i className="bi bi-check-lg"/>{text}</li>)}</ul>
+          <a className={index===Math.floor(offers.length/2)?'tm-primary':'tm-secondary'} href={`/register?paket=${id}`}>Pilih {months} bulan <i className="bi bi-arrow-right"/></a>
         </article>)}</div>
         <p>{paymentsReady?'Bayar sekali lewat QRIS setelah verifikasi email. Total akhir ditampilkan sebelum pembayaran.':'Pembayaran QRIS belum tersedia. Aktivasi dilakukan secara manual oleh pengelola Emailqu.ID.'} Tidak ada debit otomatis. Domain email disediakan sendiri.</p>
       </section>
