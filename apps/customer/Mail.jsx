@@ -84,6 +84,7 @@ function TokenPanel({address,account,enabled,quota,call}) {
   const [feedback,setFeedback]=useState('');
   const [busy,setBusy]=useState(false);
   const path=account?'/outlook':`/${encodeURIComponent(address)}`;
+  const link=token?new URL(path,location.origin).href:'';
   const refresh=useCallback(async ()=>{
     const data=await call('tokens',{account,alias:account?undefined:address});
     setItems(data?.items||false);
@@ -105,11 +106,10 @@ function TokenPanel({address,account,enabled,quota,call}) {
       await refresh();
     } finally {setBusy(false);}
   }
-  async function copy(withLink) {
-    const link=new URL(path,location.origin).href;
+  async function copy(value,message) {
     try {
-      await navigator.clipboard.writeText(withLink?`Buka ${link}\nToken: ${token}\nAktifkan token sebelum meminta email baru.`:token);
-      setFeedback(withLink?'Tautan dan token disalin.':'Token disalin.');
+      await navigator.clipboard.writeText(value);
+      setFeedback(message);
     } catch {setFeedback('Gagal menyalin otomatis. Pilih dan salin teks di atas.');}
   }
   return <fieldset disabled={busy} className="mt-3 p-3 rounded-3 border text-start" style={{minWidth:0,background:'var(--wash)'}}>
@@ -119,11 +119,11 @@ function TokenPanel({address,account,enabled,quota,call}) {
     {enabled&&!token&&<button className="tm-primary" onClick={()=>change('issue')}><i className="bi bi-key" aria-hidden="true"/>Buat token</button>}
     {token&&<div className="alert alert-info" role="status">
       <strong>Salin sekarang. Token hanya ditampilkan sekali.</strong>
-      <div className="my-2">Tautan penerima: <a href={path} target="_blank" rel="noreferrer">{new URL(path,location.origin).href}</a></div>
+      <div className="my-2">Tautan penerima: <a href={path} target="_blank" rel="noreferrer">{link}</a></div>
       <code className="d-block bg-white rounded p-2 text-break mb-2" style={{userSelect:'all'}}>{token}</code>
       <div className="d-flex flex-wrap gap-2">
-        <button className="tm-primary" onClick={()=>copy(true)}>Salin tautan &amp; token</button>
-        <button className="tm-secondary" onClick={()=>copy(false)}>Salin token</button>
+        <button className="tm-primary" onClick={()=>copy(link,'Tautan disalin.')}>Salin tautan</button>
+        <button className="tm-secondary" onClick={()=>copy(token,'Token disalin.')}>Salin token</button>
         <button className="tm-secondary" onClick={()=>{setToken('');setFeedback('');}}>Selesai</button>
       </div>
     </div>}
