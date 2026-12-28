@@ -1,89 +1,63 @@
-import { useState } from 'react';
-import { rupiah } from '@/lib/billing';
+import {useState} from 'react';
+import {rupiah} from '@/lib/billing';
 
-const blank={name:'',months:'',amount:'',active:true,revision:0};
-
-export default function Packages({offers,busy,save,plans,switches,action}) {
-  const [draft,setDraft]=useState(null);
-  const [notice,setNotice]=useState('');
-  const count=offers.filter(p=>p.active).length;
-  const lastActive=draft?.active && count===1 && offers.some(p=>p.active && p.plan===draft.plan && p.months===draft.months);
-  function edit(item) {
-    setNotice('');
-    setDraft(item);
-  }
-  async function submit(event) {
-    event.preventDefault();
-    const item={...draft,months:Number(draft.months),amount:Number(draft.amount),name:draft.name.trim()};
-    if (!item.name) return setNotice('Nama paket wajib diisi.');
-    if (!item.revision && offers.some(p=>p.plan===item.plan && p.months===item.months)) return setNotice('Durasi sudah ada. Gunakan tombol Edit pada paket tersebut.');
-    setNotice('');
-    if (await save(item)) {
-      setDraft(null);
-      setNotice(`Paket ${item.name} berhasil disimpan.`);
+function Tier({offer,plan,busy,save}) {
+  const [edit,setEdit]=useState(false);
+  const [draft,setDraft]=useState({...offer,tokens:plan.mail_tokens,reader:plan.outlook});
+  const [promo,setPromo]=useState(!!offer.normal_amount);
+  const [saved,setSaved]=useState(false);
+  const check=(key,label)=><label className="d-block my-2"><input className="form-check-input me-2" type="checkbox" checked={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.checked})}/>{label}</label>;
+  const number=(key,label,max,min=1)=><label className="d-block mb-2">{label}<input className="form-control mt-1" type="number" required min={min} max={max} value={draft[key]??''} onChange={e=>setDraft({...draft,[key]:e.target.value?e.target.valueAsNumber:null})}/></label>;
+  async function submit(e) {
+    e.preventDefault();
+    if (!window.confirm(`Terapkan pengaturan ${offer.title} ke semua pelanggan paket ini? Penurunan batas dapat mencabut token dan menghentikan sinkronisasi akun berlebih.`)) return;
+    if (await save({...draft,normal_amount:promo?draft.normal_amount:null})) {
+      setEdit(false);
+      setSaved(true);
     }
   }
-  return <><Features {...{plans,switches,action,busy}}/><section className="tm-card p-3 p-md-4" aria-busy={busy}>
-    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h2 className="h5 fw-bold mb-0">Durasi & harga <span className="badge text-bg-light">{count} aktif</span></h2>
-      {!draft && <button className="tm-primary" disabled={busy} onClick={()=>edit({...blank,plan:'pro'})}><i className="bi bi-plus-lg"/>Tambah paket</button>}
-    </div>
-    <p>Harga berlaku untuk seluruh durasi. Perubahan hanya berlaku untuk tagihan baru. Pelanggan yang sudah berlangganan tetap memiliki sisa masa aktifnya.</p>
-    {notice && <div role="status" className="alert alert-info">{notice}</div>}
-    {draft && <form onSubmit={submit} className="border rounded-3 p-3 mb-3" style={{background:'var(--mint)'}}>
-      <h3 className="h6 fw-bold">{draft.revision?'Edit paket':'Tambah paket'}</h3>
-      <label className="mb-3">Jenis paket<select className="form-select" disabled={!!draft.revision||busy} value={draft.plan} onChange={e=>setDraft({...draft,plan:e.target.value})}>{plans.filter(p=>p.code!=='free').map(p=><option key={p.code} value={p.code}>{p.title}</option>)}</select></label>
-      <fieldset disabled={busy} className="row g-3">
-        <label className="col-md-5">Nama paket
-          <input className="form-control mt-1" value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})} placeholder="Contoh: Tahunan" required maxLength={48}/></label>
-        <label className="col-md-3">Durasi (bulan)
-          <input className="form-control mt-1" type="number" min="1" max="36" required disabled={!!draft.revision} value={draft.months} onChange={e=>setDraft({...draft,months:e.target.value})}/></label>
-        <label className="col-md-4">Harga total (Rp)
-          <input className="form-control mt-1" type="number" min="1000" max="10000000" required value={draft.amount} onChange={e=>setDraft({...draft,amount:e.target.value})}/></label>
-        <div className="col-12"><label className="d-flex gap-2 align-items-center"><input className="form-check-input m-0" type="checkbox" checked={draft.active} disabled={lastActive} onChange={e=>setDraft({...draft,active:e.target.checked})}/>Tampilkan untuk pelanggan</label>
-          <small>{lastActive?'Minimal satu paket harus aktif.':'Untuk mengganti durasi, buat paket baru dan nonaktifkan paket lama.'}</small></div>
-        <div className="col-12 d-flex flex-wrap align-items-center gap-2">
-          <button className="tm-primary">{busy?'Menyimpan…':'Simpan paket'}</button>
-          <button type="button" className="tm-secondary" onClick={()=>edit(null)}>Batal</button>
-          {draft.amount && draft.months && <strong className="ms-md-auto">{rupiah(draft.amount)} / {draft.months} bulan</strong>}
-        </div>
-      </fieldset>
-    </form>}
-    {offers.map(p=><article key={p.id} className="d-flex flex-wrap gap-3 align-items-center border-top py-3">
-      <div className="flex-grow-1 text-break" style={{flexBasis:180}}><strong>{p.title} · {p.name}</strong><div>{p.months} bulan</div></div>
-      <strong style={{minWidth:120}}>{rupiah(p.amount)}</strong>
-      <span className={'tm-state '+(p.active?'':'paused')}>{p.active?'Aktif':'Nonaktif'}</span>
-      <button className="tm-secondary" disabled={busy||!!draft} aria-label={`Edit ${p.name}`} onClick={()=>edit(p)}><i className="bi bi-pencil"/>Edit</button>
-    </article>)}
-  </section></>;
+  return <article className="tm-card p-3 p-lg-4">
+    <div className="d-flex justify-content-between align-items-center"><h2 className="h4 fw-bold">{offer.title}</h2><span className={'tm-state '+(offer.active?'':'paused')}>{offer.active?'Dijual':'Disembunyikan'}</span></div>
+    {offer.normal_amount&&<del className="text-muted">{rupiah(offer.normal_amount)}</del>}
+    <p><strong className="fs-5">{rupiah(offer.amount)}</strong> / bulan</p>
+    {edit?<form onSubmit={submit}><fieldset disabled={busy}>
+      {check('active','Tampilkan di katalog')}
+      {number('amount',promo?'Harga promo (Rp)':'Harga bulanan (Rp)',promo&&draft.normal_amount?draft.normal_amount-1:10000000,1000)}
+      <label><input className="form-check-input me-2" type="checkbox" checked={promo} onChange={e=>setPromo(e.target.checked)}/>Gunakan harga promo</label>
+      {promo&&number('normal_amount','Harga normal yang dicoret (Rp)',10000000,1001)}
+      <hr/><b>TMail reguler</b>
+      {number('domainLimit','Batas domain',100)}
+      {check('partnerApi','API Partner')}
+      {check('tokens','Token TMail')}
+      {check('reader','Outlook Reader')}
+      {draft.reader&&number('accountLimit','Akun Outlook per website',500)}
+      {(draft.reader||draft.tokens)&&number('tokenLimit','Token menunggu per akun atau alias',100000)}
+      <div className="d-flex gap-2 flex-wrap mt-3"><button className="tm-primary">Simpan paket</button><button className="tm-secondary" type="button" onClick={()=>setEdit(false)}>Batal</button></div>
+    </fieldset></form>:<>
+      <ul className="list-unstyled lh-lg">
+        <li>TMail reguler · {plan.domain_limit} domain</li>
+        <li>{plan.partner_api?'Dengan':'Tanpa'} API Partner</li>
+        <li>{plan.mail_tokens?`Token TMail · ${plan.token_limit} per alias`:'Tanpa Token TMail'}</li>
+        <li>{plan.outlook?`Outlook Reader · ${plan.account_limit} akun`:'Tanpa Outlook Reader'}</li>
+        {plan.outlook&&<li>{plan.token_limit} token per akun Outlook</li>}
+      </ul>
+      <button className="tm-secondary" disabled={busy} onClick={()=>{setDraft({...offer,tokens:plan.mail_tokens,reader:plan.outlook});setPromo(!!offer.normal_amount);setEdit(true);setSaved(false);}}>Atur {offer.title}</button>
+      {saved&&<p role="status">Paket tersimpan.</p>}
+    </>}
+  </article>;
 }
 
-
-function Features({plans,switches,action,busy}) {
-  const [draft,setDraft]=useState(null);
-  const global=draft?.singleton===true;
-  const add={revision:0,title:'',token_limit:100,account_limit:5,mail_tokens:false,outlook:false};
-  return <section className="tm-card p-3 p-md-4 mb-3">
-    <h2 className="h5 fw-bold">Fitur seluruh platform</h2>
-    <p>Mematikan fitur menghentikan akses dan mencabut token terkait di semua website. Alias tetap terkunci dan riwayat tetap tersimpan.</p>
-    <div className="d-flex flex-wrap gap-2 mb-4">
-      <span className="tm-state">Token TMail: {switches.mail_tokens?'Aktif':'Mati'}</span>
-      <span className="tm-state">Outlook Reader: {switches.outlook?'Aktif':'Mati'}</span>
-      <button className="tm-secondary" disabled={busy} onClick={()=>setDraft(switches)}>Atur sakelar global</button>
-    </div>
-    <div className="d-flex justify-content-between align-items-center gap-2"><h2 className="h5 fw-bold">Jenis paket</h2>
-      <button className="tm-secondary" disabled={busy} onClick={()=>setDraft(add)}>Jenis baru</button></div>
-    <p>Fitur perlu aktif di platform dan paket. Perubahan hak berlaku langsung. Batas token dihitung bersama untuk dua layanan per website.</p>
-    {draft && <form className="border rounded-3 p-3 mb-3" onSubmit={async event=>{
-      event.preventDefault();
-      if (window.confirm('Terapkan perubahan fitur sekarang? Sesi fitur yang dinonaktifkan akan berakhir.') && await action(global?'save-switches':'save-plan',draft)) setDraft(null);
-    }}><fieldset className="row g-3" disabled={busy}>
-      <legend className="h6">{global?'Sakelar global':draft.revision?'Edit jenis paket':'Jenis paket baru'}</legend>
-      {!global && <><label className="col-md-4">Nama paket<input required maxLength={32} className="form-control" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
-      {[['token_limit','Token aktif',100000],['account_limit','Akun Outlook',500]].map(([key,label,max])=><label className="col-md-4" key={key}>{label}<input required min={1} max={max} type="number" className="form-control" value={draft[key]} onChange={e=>setDraft({...draft,[key]:Number(e.target.value)})}/></label>)}</>}
-      {[['mail_tokens','Token TMail'],['outlook','Outlook Reader']].map(([key,label])=><label key={key} className="col-sm-6"><input type="checkbox" className="form-check-input me-2" checked={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.checked})}/>{label}</label>)}
-      <div className="d-flex gap-2"><button className="tm-primary">Simpan fitur</button><button type="button" className="tm-secondary" onClick={()=>setDraft(null)}>Batal</button></div>
-    </fieldset></form>}
-    {plans.map(plan=><div key={plan.code} className="d-flex align-items-center gap-2 flex-wrap py-2 border-top"><div className="flex-grow-1"><b>{plan.title}</b><div>{[plan.mail_tokens&&'Token TMail',plan.outlook&&`Outlook Reader (${plan.account_limit} akun)`].filter(Boolean).join(' · ')||'Fitur dasar'} · Batas {plan.token_limit} token</div></div><button className="tm-secondary" disabled={busy} onClick={()=>setDraft(plan)}>Atur fitur</button></div>)}
-  </section>;
+export default function Packages({plans,switches,action,offers,busy,save}) {
+  return <div className="d-grid gap-3">
+    <section className="tm-card p-3"><h2 className="h5 fw-bold">Akses seluruh platform</h2>
+      <p>Sakelar ini berlaku untuk semua paket. Mematikan fitur mencabut token terkait. Alias yang dilindungi tetap terkunci.</p>
+      <div className="d-flex flex-wrap gap-2">{[['mail_tokens','Token TMail'],['outlook','Outlook Reader']].map(([key,title])=>
+        <button key={key} className="tm-secondary" disabled={busy} aria-pressed={switches[key]} onClick={()=>{
+          if (confirm(`${switches[key]?'Nonaktifkan':'Aktifkan'} ${title} di seluruh platform?`)) action('save-switches',{...switches,[key]:!switches[key]});
+        }}>{title}: {switches[key]?'Aktif':'Nonaktif'}</button>)}</div>
+    </section>
+    <div className="row g-3">{offers.map(offer=><div className="col-12 col-md-6 col-xl-4" key={offer.id}>
+      <Tier {...{offer,busy,save}} plan={plans.find(p=>p.code===offer.plan)}/>
+    </div>)}</div>
+  </div>;
 }

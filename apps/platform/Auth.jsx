@@ -73,10 +73,13 @@ export default function Auth({domain,consoleMode,signup,session,error,busy,submi
         </div> : confirmation.pendingEmail && !session ? <Confirmation {...confirmation} error={error} busy={busy}/> : <form onSubmit={submit}>
           <h1>{title}</h1>
           <p>{session?session.user.email:consoleMode?'Gunakan akun pengelola platform untuk masuk.':!signup?'Masuk untuk mengelola website email Anda.':paymentsReady?'Verifikasi email dahulu, lalu bayar lewat QRIS di dashboard.':'QRIS belum tersedia. Setelah verifikasi email, hubungi pengelola Emailqu.ID untuk aktivasi manual.'}</p>
-          {signup && !consoleMode && <><label htmlFor="months">Pilih paket dan durasi</label>
+          {signup && !consoleMode && <><label htmlFor="months">Pilih paket bulanan</label>
             <select id="months" className="form-select" value={months} onChange={e=>setMonths(Number(e.target.value))}>
-              {offers.map(p=><option key={p.id} value={p.id}>{p.title} · {p.name} · {p.months} bulan · {rupiah(p.amount)}</option>)}
-            </select></>}
+              {offers.map(p=><option key={p.id} value={p.id}>{p.title} · {rupiah(p.amount)} / bulan</option>)}
+            </select>{offers.filter(p=>p.id===months).map(p=><small key={p.id}>
+              {p.normal_amount&&<><del>{rupiah(p.normal_amount)}</del> {rupiah(p.amount)} · </>}
+              {p.domainLimit} domain{p.tokens&&` · ${p.tokenLimit} token per alias`}{p.reader&&` · ${p.accountLimit} akun Outlook, ${p.tokenLimit} token per akun`}{p.partnerApi&&' · API Partner'}
+            </small>)}</>}
           {error && <div className="alert alert-warning" role="alert">{error}</div>}
           {!session && <>
             <label htmlFor="email">Alamat email</label>

@@ -129,7 +129,8 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
     });
   }
   async function change(site,status,plan) {
-    if (!window.confirm(`Ubah ${site.slug}.${domain} ke status ${status==='active'?'aktif':'ditangguhkan'} dengan paket ${plan.toUpperCase()}?`)) return;
+    const detail=plan?`paket ${payments.packages.find(p=>p.plan===plan)?.title} tanpa mengubah durasi? Token lama akan dicabut.`:`status ${status==='active'?'aktif':'ditangguhkan'}?`;
+    if (!window.confirm(`Ubah ${site.slug}.${domain} ke ${detail}`)) return;
     await perform(async()=>{
       const {data}=await supabase.auth.getSession();
       if (!data.session) throw new Error('Sesi berakhir. Silakan masuk kembali.');

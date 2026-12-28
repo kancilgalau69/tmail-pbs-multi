@@ -5,6 +5,7 @@ import PaymentSettings,{Approve} from './PaymentSettings';
 export default function Payments({payments,busy,domain,paymentPage,loadPayments,billingAction}) {
   const [search,setSearch]=useState(paymentPage.search);
   const [state,setState]=useState(paymentPage.state);
+  const [settings,setSettings]=useState(false);
   const [notice,setNotice]=useState('');
   async function action(name,body) {
     setNotice('');
@@ -12,11 +13,20 @@ export default function Payments({payments,busy,domain,paymentPage,loadPayments,
     setNotice(name==='approve-payment'?'Pembayaran tercatat. Masa aktif sudah diperbarui.':'Status tagihan diperbarui dari Tokopay.');
   }
   return <div className="d-grid gap-3">
+    <div className="d-flex gap-2 flex-wrap" aria-label="Menu pembayaran">
+      <button className={settings?'tm-secondary':'tm-primary'} onClick={()=>setSettings(false)}>Konfirmasi pembayaran</button>
+      <button className={settings?'tm-primary':'tm-secondary'} onClick={()=>setSettings(true)}>Pengaturan QRIS</button>
+    </div>
+    {settings?<PaymentSettings payments={payments} busy={busy} save={body=>billingAction('save-payment',body)}/>:
     <section className="tm-card p-3 p-md-4" aria-busy={busy}>
       <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
         <div><h2 className="h5 fw-bold">Tagihan pelanggan</h2><p className="text-muted">Cari tagihan dari WhatsApp, lalu cocokkan dengan transaksi masuk.</p></div>
         <span className={`tm-state ${payments.settings.available?'':'paused'}`}>{paymentMethods[payments.settings.method]} · {payments.settings.available?'Dikonfigurasi':'Belum siap'}</span>
       </div>
+      <div className="d-flex flex-wrap gap-2 mb-3">{[['pending','Menunggu konfirmasi'],['paid','Lunas'],['','Semua tagihan']].map(([key,label])=>
+        <button key={key} disabled={busy} className={paymentPage.state===key?'tm-primary':'tm-secondary'} onClick={()=>{
+          setState(key);setNotice('');loadPayments({page:0,search:search.trim(),state:key});
+        }}>{label}</button>)}</div>
       <form className="tm-payment-filters mb-3" onSubmit={e=>{
         e.preventDefault();
         setNotice('');
@@ -44,7 +54,6 @@ export default function Payments({payments,busy,domain,paymentPage,loadPayments,
           <button className="tm-secondary" disabled={busy||!payments.available} onClick={()=>action('reconcile',{ref:row.ref})}>Cek status Tokopay</button>)}
       </article>)}
       <div className="tm-pages px-0 pb-0"><button className="tm-secondary" disabled={busy||!paymentPage.page} onClick={()=>loadPayments({...paymentPage,page:paymentPage.page-1})}>Sebelumnya</button><span>Halaman {paymentPage.page+1}</span><button className="tm-secondary" disabled={busy||!payments.more} onClick={()=>loadPayments({...paymentPage,page:paymentPage.page+1})}>Berikutnya</button></div>
-    </section>
-    <PaymentSettings payments={payments} busy={busy} save={body=>billingAction('save-payment',body)}/>
+    </section>}
   </div>;
 }

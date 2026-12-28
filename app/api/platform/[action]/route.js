@@ -79,9 +79,9 @@ export async function POST(request,{params}) {
     }
     if (request.headers.get('origin')!==origin(host) || !request.headers.get('content-type')?.startsWith('application/json')) throw new HttpError(403,'Origin tidak sesuai');
     const body = await request.json();
-    if (['save-plan','save-switches','grant','reconcile','save-package','save-payment','approve-payment'].includes(action)) {
+    if (['save-switches','grant','reconcile','save-package','save-payment','approve-payment'].includes(action)) {
       const actor=await superAdmin(request);
-      if (action==='save-plan'||action==='save-switches') return json(await saveFeatures(actor,body,action==='save-switches'));
+      if (action==='save-switches') return json(await saveFeatures(actor,body));
       if (action==='save-payment') return json(await savePayment(actor,body));
       if (action==='approve-payment') return json(await approvePayment(actor,body));
       if (action==='save-package') return json(await savePackage(actor,body));
@@ -98,9 +98,9 @@ export async function POST(request,{params}) {
     }
     if (action==='manage') {
       const actor = await superAdmin(request);
-      const sub=await result(db.from('subscriptions').select('status,period_end,plan').eq('tenant_id',body.id).single());
-      if ((sub.period_end || sub.status==='expired') && body.plan!==sub.plan) throw new HttpError(400,'Gunakan perpanjangan untuk mengubah jenis paket.');
-      await result(db.rpc('manage_site',{p_id:body.id,p_actor:actor.id,p_status:body.status,p_plan:body.plan}));
+      const {status=null,plan=null}=body;
+      if ((status===null)===(plan===null) || (status!==null&&!['active','suspended'].includes(status))) throw new HttpError(400,'Pilih status atau paket.');
+      await result(db.rpc('manage_site',{p_id:body.id,p_actor:actor.id,p_status:status,p_plan:plan}));
       return json({ok:true});
     }
     if (action==='logout' || action==='exchange') {

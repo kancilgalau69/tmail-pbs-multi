@@ -104,12 +104,12 @@ export default function Billing({account,request}) {
         if (!selectedPackage || !data.available || busy) return;
         submit('checkout',{offer:months,months:selectedPackage.months,method:data.method,revision:selectedPackage.revision,phone:new FormData(e.currentTarget).get('phone')});
       }}>
-        <h2>{data.enabled?'Perpanjang langganan':'Pilih durasi langganan'}</h2>
+        <h2>{data.enabled?'Perpanjang langganan':'Pilih paket bulanan'}</h2>
         <p>Anda menyediakan domain email sendiri. Periksa fitur dan batas paket sebelum membayar.</p>
         <fieldset className={styles.options}><legend className="visually-hidden">Durasi paket</legend>{data.packages.map(p=><label key={p.id}>
           <input type="radio" name="duration" checked={months===p.id} onChange={()=>setMonths(p.id)}/>
-          <span>{p.title} · {p.name} · {p.months} bulan<strong>{rupiah(p.amount)}</strong></span></label>)}</fieldset>
-        {selectedPackage && <p>{[selectedPackage.tokens && 'Token TMail',selectedPackage.reader && `Outlook Reader (${selectedPackage.accountLimit} akun)`,(selectedPackage.tokens||selectedPackage.reader)&&`${selectedPackage.tokenLimit} token aktif`].filter(Boolean).join(' · ')||'Inbox biasa dan PIN'}</p>}
+          <span>{p.title} · 1 bulan {p.normal_amount&&<del>{rupiah(p.normal_amount)}</del>}<strong>{rupiah(p.amount)}</strong></span></label>)}</fieldset>
+        {selectedPackage && <p>{[`TMail reguler · ${selectedPackage.domainLimit} domain`,selectedPackage.partnerApi&&'API Partner',selectedPackage.tokens&&`Token TMail (${selectedPackage.tokenLimit} per alias)`,selectedPackage.reader&&`Outlook Reader (${selectedPackage.accountLimit} akun, ${selectedPackage.tokenLimit} token per akun)`].filter(Boolean).join(' · ')}</p>}
         <p>{data.enabled?'Durasi baru ditambahkan ke sisa masa aktif. ':''}Paket pilihan berlaku segera setelah pembayaran, termasuk jika Anda berganti paket. Bayar satu kali tanpa perpanjangan otomatis.</p>
         {!selectedPackage?<p role="status">Pilih paket yang tersedia untuk melanjutkan.</p>:data.available && data.method==='static'?<>
           <p><b>QRIS Statis:</b> harga paket ditambah kode unik Rp1–Rp999. Total akan ditampilkan sebelum bayar. Konfirmasi melalui WhatsApp setelah pembayaran.</p>

@@ -115,7 +115,7 @@ function TokenPanel({address,account,enabled,quota,call}) {
   return <fieldset disabled={busy} className="mt-3 p-3 rounded-3 border text-start" style={{minWidth:0,background:'var(--wash)'}}>
     <h3 className="h6 fw-bold">Token {account?'Outlook':'TMail'} · {address}</h3>
     <p className="mb-2">Bagikan tautan dan token secara pribadi. Penerima harus mengaktifkan token <strong>sebelum</strong> meminta email. Hanya satu pesan baru yang cocok dengan filter yang akan tampil, sesuai urutan aktivasi.</p>
-    <p className="small">Aktifkan dalam 7 hari. Sesi berlaku 30 menit. Kuota bersama TMail dan Outlook: {quota} token menunggu.</p>
+      <p className="small">Aktifkan dalam 7 hari. Sesi berlaku 30 menit. Maksimal {quota} token menunggu per {account?'akun Outlook':'alias TMail'}.</p>
     {enabled&&!token&&<button className="tm-primary" onClick={()=>change('issue')}><i className="bi bi-key" aria-hidden="true"/>Buat token</button>}
     {token&&<div className="alert alert-info" role="status">
       <strong>Salin sekarang. Token hanya ditampilkan sekali.</strong>
@@ -195,7 +195,7 @@ export default function Mail({request,aliases,features,section,navigate,tokenAli
     setSelected(id);setNotice('');setError('');navigate('reader-inbox');
   }
   function syncButton(a) {
-    return features?.outlook&&<button className="tm-secondary" onClick={()=>run('sync',{id:a.id})}><i className="bi bi-arrow-repeat"/>Sinkronkan sekarang</button>;
+    return a.enabled&&<button className="tm-secondary" onClick={()=>run('sync',{id:a.id})}><i className="bi bi-arrow-repeat"/>Sinkronkan sekarang</button>;
   }
   const chosen=aliases.find(a=>a.active!==false&&a.address===tokenAlias);
   const destination=chosen?.address||'';
@@ -239,11 +239,11 @@ export default function Mail({request,aliases,features,section,navigate,tokenAli
         <SyncStatus account={a}/>
         <div className="d-flex flex-wrap gap-2">
         <button className="tm-secondary text-start" onClick={()=>openInbox(a.id)}><i className="bi bi-inbox" aria-hidden="true"/>Buka kotak masuk</button>
-        <button className="tm-primary" aria-expanded={expanded===a.id} onClick={()=>setExpanded(expanded===a.id?'':a.id)}><i className="bi bi-key" aria-hidden="true"/>{expanded===a.id?'Tutup panel token':'Kelola token'}</button>
+        {a.enabled?<button className="tm-primary" aria-expanded={expanded===a.id} onClick={()=>setExpanded(expanded===a.id?'':a.id)}><i className="bi bi-key" aria-hidden="true"/>{expanded===a.id?'Tutup panel token':'Kelola token'}</button>:<small>Riwayat saja · di luar akses paket</small>}
         {syncButton(a)}
         <button className="btn text-danger" onClick={()=>confirm('Hapus akun, token, dan seluruh riwayat akun ini?')&&run('remove',{id:a.id})}>Hapus akun</button>
         </div>
-        {expanded===a.id&&<TokenPanel address={a.address} account={a.id} enabled={features?.outlook} quota={features?.token_limit} call={call}/>}
+        {a.enabled&&expanded===a.id&&<TokenPanel address={a.address} account={a.id} enabled={features?.outlook} quota={features?.token_limit} call={call}/>}
         <Filters account={a} save={filters=>run('filter',{id:a.id,filters})}/>
       </div>)}
     </section>}

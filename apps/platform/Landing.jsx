@@ -126,7 +126,7 @@ export default function Landing({domain,paymentsReady,offers}) {
         <h2>Pilih paket dan masa aktif</h2>
         <p>Harga untuk seluruh masa aktif. Bandingkan fitur dan kapasitas di bawah ini.</p>
         {offers.length === 0 ? <p className={styles.noOffers}>Belum ada paket yang bisa dipilih saat ini.</p> : <>
-          <div className={styles.offers}>{offers.map(({id,title,months,name,amount,tokens,reader,tokenLimit,accountLimit,domainLimit,partnerApi}) => {
+          <div className={styles.offers}>{offers.map(({id,title,months,normal_amount,amount,tokens,reader,tokenLimit,accountLimit,domainLimit,partnerApi}) => {
             const included = [
               'Website dengan subdomain sendiri',
               `Hingga ${domainLimit} domain email`,
@@ -134,13 +134,14 @@ export default function Landing({domain,paymentsReady,offers}) {
               partnerApi && 'Kunci API Partner',
               tokens && 'Token TMail · satu pesan baru per token',
               reader && `Outlook Reader · hingga ${accountLimit} akun`,
-              (tokens || reader) && `Kuota ${tokenLimit} token menunggu${tokens && reader ? ' (bersama)' : ''}`,
+              tokens && `${tokenLimit} token menunggu per alias TMail`,
+              reader && `${tokenLimit} token menunggu per akun Outlook`,
             ];
             return <article key={id}>
-              <h3>{title} · {name}</h3><strong>{rupiah(amount)}</strong>
+              <h3>{title}</h3>{normal_amount&&<del>{rupiah(normal_amount)}</del>} <strong>{rupiah(amount)}</strong>
               <p>Masa aktif {months} bulan</p>
               <ul>{included.filter(Boolean).map(text=><li key={text}><i className="bi bi-check-lg" aria-hidden="true"/>{text}</li>)}</ul>
-              <a className="tm-secondary" href={`/register?paket=${id}`} aria-label={`Pilih paket ${title}, ${name}, ${months} bulan`}>Pilih paket <i className="bi bi-arrow-right" aria-hidden="true"/></a>
+              <a className="tm-secondary" href={`/register?paket=${id}`} aria-label={`Pilih paket ${title}, ${months} bulan`}>Pilih paket <i className="bi bi-arrow-right" aria-hidden="true"/></a>
             </article>;
           })}</div>
           <p>{paymentsReady?'Bayar sekali lewat QRIS setelah verifikasi email. Total akhir ditampilkan sebelum pembayaran.':'Pembayaran QRIS belum tersedia. Aktivasi dilakukan secara manual oleh pengelola Emailqu.ID.'} Tidak ada debit otomatis. Domain email disediakan sendiri.</p>
