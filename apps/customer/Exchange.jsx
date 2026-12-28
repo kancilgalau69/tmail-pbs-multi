@@ -20,7 +20,7 @@ export default function Exchange({login}) {
     {error ? <div className="tm-card tm-blank">
       <i className="bi bi-shield-exclamation" aria-hidden="true" />
       <h1>Sesi tidak dapat dibuka</h1>
-      <p role="alert">{error}</p>
+      <p className="alert alert-warning" role="alert">{error}</p>
       <a className="tm-primary" href={login}>Masuk ulang</a>
     </div> : <p className="mb-0" role="status">Memeriksa sesi…</p>}
   </main>;

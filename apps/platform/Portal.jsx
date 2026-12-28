@@ -1,5 +1,6 @@
 'use client';
 import { useState,useEffect,useEffectEvent } from 'react';
+import {useConfirm} from '../Feedback';
 import Auth from './Auth';
 import Console from './Console';
 import { supabase } from '@/lib/supabaseClient';
@@ -15,6 +16,7 @@ function emailLimitMessage(error) {
 }
 
 export default function Portal({domain,consoleMode=false,signup=false,paymentsReady=false,offers=[]}) {
+  const ask=useConfirm();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [sites,setSites]=useState(null);
@@ -129,8 +131,15 @@ export default function Portal({domain,consoleMode=false,signup=false,paymentsRe
     });
   }
   async function change(site,status,plan) {
-    const detail=plan?`paket ${payments.packages.find(p=>p.plan===plan)?.title} tanpa mengubah durasi? Token lama akan dicabut.`:`status ${status==='active'?'aktif':'ditangguhkan'}?`;
-    if (!window.confirm(`Ubah ${site.slug}.${domain} ke ${detail}`)) return;
+    const website=`${site.slug}.${domain}`;
+    const active=status==='active';
+    const title=payments.packages.find(p=>p.plan===plan)?.title;
+    if (!await ask(plan?{
+      title:`Ubah paket ke ${title}?`,detail:`Masa aktif ${website} tetap sama. Token lama akan dicabut saat paket berubah.`,action:'Ubah paket',danger:true
+    }:{
+      title:active?'Aktifkan website?':'Nonaktifkan website?',action:active?'Aktifkan':'Nonaktifkan',danger:!active,
+      detail:active?`${website} dapat diakses kembali jika langganannya masih berlaku.`:`Akses ke ${website} akan dihentikan dan token aktif akan dicabut.`
+    })) return;
     await perform(async()=>{
       const {data}=await supabase.auth.getSession();
       if (!data.session) throw new Error('Sesi berakhir. Silakan masuk kembali.');

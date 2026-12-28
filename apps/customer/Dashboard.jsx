@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Workspace } from '../Workspace';
+import {Toast,useConfirm} from '../Feedback';
 import Billing from './Billing';
 import OutlookUpgrade from './OutlookUpgrade';
 import Mail from './Mail';
@@ -32,6 +33,7 @@ function useBootstrap() {
 }
 
 export default function AdminPage() {
+  const ask=useConfirm();
   useBootstrap();
   const router = useRouter();
 
@@ -174,7 +176,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(''), 2200);
+    const timer = setTimeout(() => setToast(''), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -455,7 +457,7 @@ export default function AdminPage() {
   }
 
   async function removeDomain(name) {
-    if (!window.confirm(`Hapus domain ${name}?`)) return;
+    if (!await ask({title:'Hapus domain?',detail:`Domain ${name} akan dihapus dari website ini.`,action:'Hapus domain',danger:true})) return;
     try {
       await fetchWithAdmin(`/api/admin/domains/${encodeURIComponent(name)}`, { method: 'DELETE' });
       await loadAll();
@@ -466,7 +468,7 @@ export default function AdminPage() {
   }
 
   async function removeAlias(address) {
-    if (!window.confirm(`Arsipkan alias ${address}?`)) return;
+    if (!await ask({title:'Arsipkan alias?',detail:`Alias ${address} akan dikeluarkan dari daftar alias aktif.`,action:'Arsipkan'})) return;
     try {
       await fetchWithAdmin(`/api/admin/aliases/${encodeURIComponent(address)}`, { method: 'DELETE' });
       await loadAll();
@@ -477,7 +479,7 @@ export default function AdminPage() {
   }
 
   async function clearAllLogs() {
-    if (!window.confirm('Hapus semua log email? Tindakan ini tidak bisa dibatalkan.')) return;
+    if (!await ask({title:'Hapus semua log email?',detail:'Seluruh log email website ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.',action:'Hapus semua log',danger:true})) return;
     try {
       await fetchWithAdmin('/api/admin/logs', { method: 'DELETE' });
       await loadAll();
@@ -539,7 +541,7 @@ export default function AdminPage() {
 
   async function revokeApiKeyRecord(row) {
     if (!row?.id) return;
-    if (!window.confirm(`Cabut API key ${row.name}?`)) return;
+    if (!await ask({title:'Cabut API key?',detail:`Integrasi yang menggunakan ${row.name} akan langsung kehilangan akses.`,action:'Cabut API key',danger:true})) return;
     try {
       await fetchWithAdmin(`/api/admin/keys/${encodeURIComponent(row.id)}`, {
         method: 'DELETE'
@@ -553,16 +555,16 @@ export default function AdminPage() {
 
   async function rotateApiKeyRecord(row) {
     if (!row?.id) return;
-    if (!window.confirm(`Rotate API key ${row.name}? Key lama akan langsung dicabut.`)) return;
+    if (!await ask({title:'Ganti API key?',detail:`Kunci lama untuk ${row.name} akan langsung dicabut. Perbarui integrasi dengan kunci baru agar tetap berfungsi.`,action:'Ganti API key',danger:true})) return;
     try {
       const data = await fetchWithAdmin(`/api/admin/keys/${encodeURIComponent(row.id)}/rotate`, {
         method: 'POST'
       });
       setIssuedApiKeySecret(data?.secret || '');
       await loadAll();
-      setToast('API key berhasil di-rotate');
+      setToast('API key berhasil diganti');
     } catch (err) {
-      setToast(localizeErrorMessage(err?.message) || 'Gagal rotate API key');
+      setToast(localizeErrorMessage(err?.message) || 'Gagal mengganti API key');
     }
   }
 
@@ -615,8 +617,8 @@ export default function AdminPage() {
     }
 
     const prior=aliases.find(a=>a.address===address);
-    if (prior&&mode==='token'&&!prior.tokenRequired&&!confirm(`Ubah akses ${address} menjadi Token TMail? ${prior.hasPin?'PIN lama akan dihapus.':'Kotak masuk tidak lagi terbuka untuk umum.'}`)) return;
-    if ((prior?.tokenRequired||prior?.hasPin)&&mode==='open'&&!confirm(`Buka akses publik untuk ${address}?`)) return;
+    if (prior&&mode==='token'&&!prior.tokenRequired&&!await ask({title:'Gunakan Token TMail?',detail:`Akses ke ${address} akan memerlukan token. ${prior.hasPin?'PIN lama akan dihapus.':'Kotak masuk tidak lagi terbuka untuk umum.'}`,action:'Gunakan token'})) return;
+    if ((prior?.tokenRequired||prior?.hasPin)&&mode==='open'&&!await ask({title:'Buka akses publik?',detail:`Siapa pun yang mengetahui alamat ${address} dapat membuka kotak masuk tanpa PIN atau token.`,action:'Buka akses publik',danger:true})) return;
     const payload = {
       address,
       mode, pin: mode==='pin'?aliasPin.trim():null,
@@ -748,7 +750,7 @@ export default function AdminPage() {
       {sessionError ? <div className="tm-card tm-blank">
         <i className="bi bi-shield-exclamation" aria-hidden="true" />
         <h1>Dashboard belum bisa dibuka</h1>
-        <p role="alert">{sessionError}</p>
+        <p className="alert alert-warning" role="alert">{sessionError}</p>
         <div className="d-flex flex-wrap justify-content-center gap-2">
           <button type="button" className="tm-primary" onClick={() => location.reload()}>Muat ulang halaman</button>
           <a className="tm-secondary" href="/admin/login">Masuk kembali</a>
@@ -1438,12 +1440,7 @@ export default function AdminPage() {
 
       <AdminMessageModal detail={inboxDetail} onClose={() => setInboxDetail(null)} />
 
-      {toast && (
-        <div className="admin-toast" role="status">
-          <i className="bi bi-info-circle" />
-          {toast}
-        </div>
-      )}
+      {toast&&<Toast message={toast} success={toast.includes('berhasil')} dismiss={()=>setToast('')}/>}
     </Workspace>
   );
 }

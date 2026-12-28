@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import TokenInbox from './TokenInbox';
+import {Toast} from '../Feedback';
 import Link from 'next/link';
 import { Brand } from '../Workspace';
 
@@ -692,7 +693,7 @@ export default function HomePage({ initialAlias = '',outlook=false }) {
           <i className="bi bi-envelope-open" aria-hidden="true" />
           <h1>{error ? 'Kotak masuk belum bisa dibuka' : 'Belum ada domain email aktif'}</h1>
           {error ? <>
-            <p role="alert">{error}</p>
+            <p className="alert alert-warning" role="alert">{error}</p>
             <button type="button" className="tm-primary" onClick={() => location.reload()}>Muat ulang halaman</button>
           </> : <>
             <p>Pemilik website dapat menambahkan dan memverifikasi domain email di dashboard.</p>
@@ -1227,21 +1228,7 @@ export default function HomePage({ initialAlias = '',outlook=false }) {
       )}
 
       {/* â”€â”€ Toast â”€ */}
-      {toast && (
-        <div style={{
-          position: 'fixed', bottom: '1.5rem', left: '50%', transform: 'translateX(-50%)',
-          background: t.dark ? t.cardBg : t.primary,
-          color: '#fff',
-          padding: '0.7rem 1.4rem', borderRadius: '100px',
-          fontSize: '0.85rem', fontWeight: 600, zIndex: 2000,
-          boxShadow: `0 4px 24px rgba(${t.primaryRgb}, 0.35)`,
-          whiteSpace: 'nowrap',
-          border: t.dark ? `1px solid ${t.border}` : 'none',
-          display: 'flex', alignItems: 'center', gap: '0.4rem',
-        }}>
-          {toast}
-        </div>
-      )}
+      {toast&&<Toast message={toast} success={!/gagal|tidak ditemukan/i.test(toast)} dismiss={()=>setToast('')}/>}
     </div>
   );
 }

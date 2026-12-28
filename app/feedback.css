@@ -1,0 +1,40 @@
+body:has(.tm-confirm[open]) { overflow:hidden; }
+.tm-confirm {
+  width:min(440px,calc(100% - 32px)); padding:0; margin:auto;
+  border:0; border-radius:22px; color:#122e36; background:#fff;
+  box-shadow:0 24px 80px #001e3040;
+}
+.tm-confirm::backdrop { background:#071e2b91; backdrop-filter:blur(4px); }
+.tm-confirm-body { --tone:#006e60; --tint:#def7f0; padding:clamp(20px,4vw,30px); overflow-wrap:anywhere; }
+.tm-confirm-body[data-danger] { --tone:#bb3045; --tint:#fff0f1; }
+.tm-confirm-icon { display:grid; place-items:center; width:48px; height:48px; border-radius:15px; background:var(--tint); color:var(--tone); font-size:23px; }
+.tm-confirm h2 { margin:20px 0 9px; font-size:21px; font-weight:800; letter-spacing:-.025em; }
+.tm-confirm p { margin:0 0 26px; font-size:14px; line-height:1.65; color:#47606a; }
+.tm-confirm button,.tm-feedback-toast button { border:0; background:transparent; color:inherit; border-radius:10px; padding:8px 12px; }
+.tm-confirm .tm-confirm-close { position:absolute; top:14px; right:14px; color:#526771; }
+.tm-confirm-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
+.tm-confirm-actions button { min-height:44px; font-size:14px; padding:10px 18px; font-weight:700; border:1px solid #d5e2e5; }
+.tm-confirm-actions button:last-child { background:var(--tone); color:#fff; border-color:transparent; }
+.tm-confirm button:hover,.tm-feedback-toast button:hover { background-color:#edf3f5; }
+.tm-confirm-actions button:last-child:hover { background:var(--tone); filter:brightness(.9); }
+.tm-confirm button:focus-visible,.tm-feedback-toast button:focus-visible { outline:3px solid #16897e; outline-offset:2px; }
+.tm-feedback-toast {
+  --tone:#006e60; position:fixed; z-index:3000; bottom:calc(22px + env(safe-area-inset-bottom));
+  left:50%; transform:translateX(-50%); width:max-content; max-width:min(480px,calc(100% - 28px));
+  display:flex; align-items:center; gap:12px; padding:10px 8px 10px 16px; overflow-wrap:anywhere;
+  color:#16333d; background:white; border:1px solid #d9e7e8; border-left:4px solid var(--tone);
+  border-radius:14px; font-size:14px; font-weight:600; box-shadow:0 8px 36px #052c3930;
+}
+.tm-feedback-toast[data-error=true] { --tone:#bb3045; }
+.tm-feedback-toast>i { color:var(--tone); font-size:20px; }
+.tm-feedback-toast button { color:#526771; }
+body .alert { --bs-alert-border-radius:14px; --bs-alert-padding-y:14px; font-size:14px; overflow-wrap:anywhere; border-inline-start:4px solid currentColor; }
+body .alert-warning { --bs-alert-bg:#fff8e9; --bs-alert-color:#814a05; --bs-alert-border-color:#f5d9a7; }
+body .alert-success { --bs-alert-bg:#eafaf4; --bs-alert-color:#066350; --bs-alert-border-color:#bce6d9; }
+body .alert-info { --bs-alert-bg:#eef6ff; --bs-alert-color:#174d81; --bs-alert-border-color:#c6ddf7; }
+body .alert-danger { --bs-alert-bg:#fff0f1; --bs-alert-color:#972138; --bs-alert-border-color:#f5c4cc; }
+@media(max-width:420px){ .tm-confirm-actions button { flex:1 0 auto; } }
+@media(prefers-reduced-motion:no-preference){
+  .tm-confirm[open],.tm-feedback-toast { animation:tm-feedback-in .16s ease-out; }
+  @keyframes tm-feedback-in { from { opacity:0; translate:0 8px; } }
+}

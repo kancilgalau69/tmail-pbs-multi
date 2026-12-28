@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Workspace } from '../Workspace';
+import {useConfirm} from '../Feedback';
 import {dateWIB} from '@/lib/billing';
 import Packages from './Packages';
 import Payments from './Payments';
@@ -13,6 +14,7 @@ const menu=[
 ];
 
 export default function Console({sites,events,page,load,change,busy,error,session,logout,domain,payments,billingAction,paymentPage,loadPayments}) {
+  const ask=useConfirm();
   const [section,setSection]=useState('sites');
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState('');
@@ -53,9 +55,9 @@ export default function Console({sites,events,page,load,change,busy,error,sessio
               {!payments.packages.some(p=>p.plan===s.plan)&&<option disabled value={s.plan}>{payments.plans.find(p=>p.code===s.plan)?.title}</option>}
               {payments.packages.map(p=><option key={p.plan} value={p.plan} disabled={!p.active}>{p.title}</option>)}</select></td>
             <td>{s.periodEnd?`${Date.parse(s.periodEnd)>Date.now()?'Hingga':'Berakhir'} ${dateWIB(s.periodEnd)}`:s.billing_status==='active'?'Tanpa batas':'Belum bayar'}
-              {(s.periodEnd || s.billing_status==='expired') && <select className="form-select mt-2" value="" disabled={busy} aria-label={`Tambah masa aktif ${s.slug}`} onChange={e=>{
+              {(s.periodEnd || s.billing_status==='expired') && <select className="form-select mt-2" value="" disabled={busy} aria-label={`Tambah masa aktif ${s.slug}`} onChange={async e=>{
                 const {months,plan,title}=payments.packages.find(p=>p.id===Number(e.target.value));
-                if (window.confirm(`Tambahkan ${months} bulan ${title} secara manual untuk ${s.slug} tanpa transaksi QRIS?`)) billingAction('grant',{id:s.id,months,plan});
+                if (await ask({title:'Tambah masa aktif?',detail:`Paket ${title} untuk ${s.slug}.${domain} akan diperpanjang ${months} bulan secara manual tanpa transaksi QRIS.`,action:'Tambah masa aktif'})) billingAction('grant',{id:s.id,months,plan});
               }}><option value="" disabled>Tambah 1 bulan</option>{payments.packages.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.title} · 1 bulan</option>)}</select>}
             </td>
           </tr>):domains.map(d=><tr key={d.name}><td>{d.name}</td><td><a href={d.site.url}>{d.site.slug}</a></td><td>{d.step}</td><td>{d.last_error||'—'}</td></tr>)}</tbody>

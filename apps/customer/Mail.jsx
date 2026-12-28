@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
+import {useConfirm} from '../Feedback';
 
 const timestamp=value=>new Date(value).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
 
@@ -79,6 +80,7 @@ function Filters({account,save}) {
 }
 
 function TokenPanel({address,account,enabled,quota,call}) {
+  const ask=useConfirm();
   const [items,setItems]=useState(null);
   const [token,setToken]=useState('');
   const [feedback,setFeedback]=useState('');
@@ -137,14 +139,15 @@ function TokenPanel({address,account,enabled,quota,call}) {
     {items?.length===0&&<p className="mb-0">Belum ada token aktif untuk alamat ini.</p>}
     {items&&items.map(t=><div className="border-top py-2 d-flex flex-wrap justify-content-between align-items-center gap-2" key={t.id}>
       <div><code>••••{t.suffix}</code> · {t.delivered?'Pesan diterima':t.activated?'Menunggu pesan':'Belum diaktifkan'}<br/><small>Berlaku hingga {timestamp(t.expires)}</small></div>
-      <button className="btn btn-sm btn-outline-danger" onClick={()=>{
-        if (!confirm(`Cabut token berakhiran ${t.suffix} dan akhiri akses penerima?`)) return;
+      <button className="btn btn-sm btn-outline-danger" onClick={async()=>{
+        if (!await ask({title:'Cabut token?',detail:`Akses penerima token berakhiran ${t.suffix} akan langsung berakhir.`,action:'Cabut token',danger:true})) return;
         change('revoke',t.id);
       }}>Cabut token</button></div>)}
   </fieldset>;
 }
 
 export default function Mail({request,aliases,features,section,navigate,tokenAlias,selectAlias,configureAlias}) {
+  const ask=useConfirm();
   const [accounts,setAccounts]=useState(null);
   const [expanded,setExpanded]=useState('');
   const [selected,setSelected]=useState('');
@@ -189,7 +192,7 @@ export default function Mail({request,aliases,features,section,navigate,tokenAli
     const saved=await run('import',{address,refreshToken,clientId});
     if (saved?.ok) setSelected('');
   }
-  if (section!=='mail'&&!accounts) return error?<p role="alert">{error} <button className="tm-secondary" onClick={refresh}>Coba lagi</button></p>:<p role="status">Memuat akun…</p>;
+  if (section!=='mail'&&!accounts) return error?<p className="alert alert-warning" role="alert">{error} <button className="tm-secondary" onClick={refresh}>Coba lagi</button></p>:<p role="status">Memuat akun…</p>;
   const account=accounts?.find(a=>a.id===selected)||accounts?.[0];
   function openInbox(id) {
     setSelected(id);setNotice('');setError('');navigate('reader-inbox');
@@ -241,7 +244,9 @@ export default function Mail({request,aliases,features,section,navigate,tokenAli
         <button className="tm-secondary text-start" onClick={()=>openInbox(a.id)}><i className="bi bi-inbox" aria-hidden="true"/>Buka kotak masuk</button>
         {a.enabled?<button className="tm-primary" aria-expanded={expanded===a.id} onClick={()=>setExpanded(expanded===a.id?'':a.id)}><i className="bi bi-key" aria-hidden="true"/>{expanded===a.id?'Tutup panel token':'Kelola token'}</button>:<small>Riwayat saja · di luar akses paket</small>}
         {syncButton(a)}
-        <button className="btn text-danger" onClick={()=>confirm('Hapus akun, token, dan seluruh riwayat akun ini?')&&run('remove',{id:a.id})}>Hapus akun</button>
+        <button className="btn text-danger" onClick={async()=>{
+          if (await ask({title:'Hapus akun Outlook?',detail:`Akun ${a.address}, semua token, dan riwayat pesannya akan dihapus dari website ini. Tindakan ini tidak dapat dibatalkan.`,action:'Hapus akun',danger:true})) run('remove',{id:a.id});
+        }}>Hapus akun</button>
         </div>
         {a.enabled&&expanded===a.id&&<TokenPanel address={a.address} account={a.id} enabled={features?.outlook} quota={features?.token_limit} call={call}/>}
         <Filters account={a} save={filters=>run('filter',{id:a.id,filters})}/>
