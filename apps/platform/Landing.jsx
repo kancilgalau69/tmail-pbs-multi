@@ -68,6 +68,8 @@ export default function Landing({domain,paymentsReady,offers}) {
   const hasTokens = featured.some(({feature}) => feature === 'tokens');
   const hasReader = featured.some(({feature}) => feature === 'reader');
   const hasPartnerApi = offers.some(({partnerApi}) => partnerApi);
+  const order=['monthly_pro','platinum','premium'];
+  const pricing=[...offers].sort((a,b)=>order.indexOf(a.plan)-order.indexOf(b.plan));
   const steps = [
     ['Daftar dan pilih subdomain', `Gunakan email aktif untuk membuat akun. Pilih nama website, misalnya ruang.${domain}, lalu konfirmasikan akun lewat email.`],
     paymentsReady?['Bayar lewat QRIS', 'Setelah verifikasi email, masuk ke dashboard. Periksa durasi dan total tagihan, lalu pindai QRIS. Paket aktif setelah pembayaran terkonfirmasi.']:['Aktifkan langganan', 'Setelah verifikasi email, hubungi pengelola Emailqu.ID untuk mengaktifkan paket yang dipilih.'],
@@ -126,7 +128,8 @@ export default function Landing({domain,paymentsReady,offers}) {
         <h2>Pilih paket dan masa aktif</h2>
         <p>Harga untuk seluruh masa aktif. Bandingkan fitur dan kapasitas di bawah ini.</p>
         {offers.length === 0 ? <p className={styles.noOffers}>Belum ada paket yang bisa dipilih saat ini.</p> : <>
-          <div className={styles.offers}>{offers.map(({id,title,months,normal_amount,amount,tokens,reader,tokenLimit,accountLimit,domainLimit,partnerApi}) => {
+          <div className={styles.offers}>{pricing.map(({id,plan,title,months,normal_amount,amount,tokens,reader,tokenLimit,accountLimit,domainLimit,partnerApi}) => {
+            const platinum=plan==='platinum';
             const included = [
               'Website dengan subdomain sendiri',
               `Hingga ${domainLimit} domain email`,
@@ -137,11 +140,12 @@ export default function Landing({domain,paymentsReady,offers}) {
               tokens && `${tokenLimit} token menunggu per alias TMail`,
               reader && `${tokenLimit} token menunggu per akun Outlook`,
             ];
-            return <article key={id}>
+            return <article key={id} className={platinum?styles.platinum:undefined}>
+              {platinum&&<span className={styles.recommended}><i className="bi bi-stars" aria-hidden="true"/> Rekomendasi</span>}
               <h3>{title}</h3>{normal_amount&&<del>{rupiah(normal_amount)}</del>} <strong>{rupiah(amount)}</strong>
               <p>Masa aktif {months} bulan</p>
               <ul>{included.filter(Boolean).map(text=><li key={text}><i className="bi bi-check-lg" aria-hidden="true"/>{text}</li>)}</ul>
-              <a className="tm-secondary" href={`/register?paket=${id}`} aria-label={`Pilih paket ${title}, ${months} bulan`}>Pilih paket <i className="bi bi-arrow-right" aria-hidden="true"/></a>
+              <a className={platinum?'tm-primary':'tm-secondary'} href={`/register?paket=${id}`} aria-label={`Pilih paket ${title}, ${months} bulan`}>{platinum?'Pilih Platinum':'Pilih paket'} <i className="bi bi-arrow-right" aria-hidden="true"/></a>
             </article>;
           })}</div>
           <p>{paymentsReady?'Bayar sekali lewat QRIS setelah verifikasi email. Total akhir ditampilkan sebelum pembayaran.':'Pembayaran QRIS belum tersedia. Aktivasi dilakukan secara manual oleh pengelola Emailqu.ID.'} Tidak ada debit otomatis. Domain email disediakan sendiri.</p>
