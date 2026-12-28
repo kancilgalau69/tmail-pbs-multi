@@ -8,7 +8,7 @@ function Confirmation({invoice}) {
   return <a className="tm-primary" href={`https://wa.me/6282340915319?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><i className="bi bi-whatsapp"/> Konfirmasi via WhatsApp</a>;
 }
 
-export default function Billing({account,request}) {
+export default function Billing({account,request,upgradeOffer}) {
   const [data,setData]=useState(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -22,17 +22,21 @@ export default function Billing({account,request}) {
   const end=data?.subscription.period_end;
 
   useEffect(()=>{
-    const selected=Number(new URLSearchParams(location.search).get('paket'));
+    const selected=upgradeOffer??Number(new URLSearchParams(location.search).get('paket'));
     const controller=new AbortController();
     request('/api/platform/billing',{signal:controller.signal}).then(next=>{
       if (controller.signal.aborted) return;
-      setMonths(next.packages.some(item=>item.id===selected)?selected:next.packages[0]?.id);
+      const choice=next.packages.find(item=>item.id===selected);
+      if (upgradeOffer && !choice?.reader) {
+        setError('Paket Outlook pilihan Anda tidak lagi tersedia. Periksa fitur sebelum memilih paket lain.');
+        setMonths(null);
+      } else setMonths(choice?.id??next.packages[0]?.id);
       setData(next);
     }).catch(e=>{
       if (!controller.signal.aborted) setError(e.message);
     });
     return ()=>controller.abort();
-  },[request]);
+  },[request,upgradeOffer]);
 
   useEffect(()=>{
     if (!pendingRef || busy) return;
@@ -104,7 +108,7 @@ export default function Billing({account,request}) {
         if (!selectedPackage || !data.available || busy) return;
         submit('checkout',{offer:months,months:selectedPackage.months,method:data.method,revision:selectedPackage.revision,phone:new FormData(e.currentTarget).get('phone')});
       }}>
-        <h2>{data.enabled?'Perpanjang langganan':'Pilih paket bulanan'}</h2>
+        <h2>{upgradeOffer?'Upgrade paket':data.enabled?'Perpanjang langganan':'Pilih paket bulanan'}</h2>
         <p>Anda menyediakan domain email sendiri. Periksa fitur dan batas paket sebelum membayar.</p>
         <fieldset className={styles.options}><legend className="visually-hidden">Durasi paket</legend>{data.packages.map(p=><label key={p.id}>
           <input type="radio" name="duration" checked={months===p.id} onChange={()=>setMonths(p.id)}/>

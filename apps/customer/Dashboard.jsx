@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Workspace } from '../Workspace';
 import Billing from './Billing';
+import OutlookUpgrade from './OutlookUpgrade';
 import Mail from './Mail';
 import {dateWIB} from '@/lib/billing';
 import { useRouter } from 'next/navigation';
@@ -52,6 +53,7 @@ export default function AdminPage() {
   const [toast, setToast] = useState('');
 
   const [section, setSection] = useState('overview');
+  const [upgradeOffer,setUpgradeOffer]=useState(null);
   const [newDomain, setNewDomain] = useState('');
 
   const [aliasQuery, setAliasQuery] = useState('');
@@ -755,8 +757,12 @@ export default function AdminPage() {
     </main>;
   }
   const current = navItems.find(item=>item.key===section);
+  const showOutlookUpgrade=section.startsWith('reader') && accountInfo?.plan==='monthly_pro' && !accountInfo.features?.outlook;
   return (
-    <Workspace items={navItems} section={section} setSection={setSection} email={userEmail}
+    <Workspace items={navItems} section={section} setSection={key=>{
+      setUpgradeOffer(null);
+      setSection(key);
+    }} email={userEmail}
       logout={handleLogout} refresh={section==='billing'?()=>location.reload():loadAll} busy={loading}>
       <div className="tm-customer" data-theme={activeTheme} style={{
         '--admin-page-bg': adminTheme.pageBg,
@@ -771,12 +777,15 @@ export default function AdminPage() {
             <i className="bi bi-plus-lg"/>{activeDomains.length?'Buat alias':'Tambah domain'}</button>}
         </div>
         {status==='disconnected' && <div className="alert alert-warning" role="alert">Data tidak dapat dimuat. Gunakan tombol Muat ulang untuk mencoba lagi.</div>}
-        {(section==='mail'||section.startsWith('reader')) && <Mail key={section==='mail'?'mail':'reader'} request={fetchWithAdmin} features={accountInfo.features} aliases={aliases} section={section} navigate={setSection}
+        {showOutlookUpgrade?<OutlookUpgrade request={fetchWithAdmin} upgrade={id=>{
+          setUpgradeOffer(id);
+          setSection('billing');
+        }}/>: (section==='mail'||section.startsWith('reader')) && <Mail key={section==='mail'?'mail':'reader'} request={fetchWithAdmin} features={accountInfo.features} aliases={aliases} section={section} navigate={setSection}
           tokenAlias={tokenAlias} selectAlias={setTokenAlias} configureAlias={alias=>{
             if (alias) editAliasFilter(alias); else resetAliasForm();
             setMode('token');setSection('aliases');
           }}/>}
-        {section==='billing' && <Billing account={accountInfo} request={fetchWithAdmin}/>}
+        {section==='billing' && <Billing account={accountInfo} request={fetchWithAdmin} upgradeOffer={upgradeOffer}/>}
         {section==='overview' && <div className="tm-card p-3 mb-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
           <strong><i className="bi bi-gem me-2"/> {accountInfo.features?.title||accountInfo.plan.toUpperCase()} · {accountInfo.periodEnd?`Aktif hingga ${dateWIB(accountInfo.periodEnd)}`:'Akses lama tanpa batas waktu'}</strong>
           <button className="tm-secondary" onClick={()=>setSection('billing')}>Langganan <i className="bi bi-arrow-right"/></button>
