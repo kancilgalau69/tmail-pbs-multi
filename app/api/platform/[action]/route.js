@@ -5,6 +5,7 @@ import { processQueue } from '@/lib/server/domains';
 import { adminBilling,callback,checkout,maintainBilling,ownerBilling,verifyOrder } from '@/lib/server/billing';
 import { plans,switches,saveFeatures,packages,savePackage,savePayment,approvePayment } from '@/lib/server/billing';
 import { configured, MerchantAccessError, verifyMerchant } from '@/lib/server/tokopay.mjs';
+import { notifySignups } from '@/lib/server/signup-notices';
 
 export const dynamic = 'force-dynamic';
 const token = () => randomBytes(32).toString('hex');
@@ -75,7 +76,10 @@ export async function POST(request,{params}) {
           return json({merchant:e instanceof MerchantAccessError?'denied':'unavailable'});
         }
       }
-      return json(action==='cron'?await processQueue():await maintainBilling());
+      if (action==='cron') return json(await processQueue());
+      const [billing,signups]=await Promise.allSettled([maintainBilling(),notifySignups()]);
+      if (billing.status==='rejected') throw billing.reason;
+      return json({...billing.value,signupNotices:signups.status==='fulfilled'?signups.value:{unavailable:true}});
     }
     if (request.headers.get('origin')!==origin(host) || !request.headers.get('content-type')?.startsWith('application/json')) throw new HttpError(403,'Origin tidak sesuai');
     const body = await request.json();

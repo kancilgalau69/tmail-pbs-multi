@@ -143,6 +143,10 @@ curl --fail-with-body -X POST https://layanan.id/api/platform/cron -H "Authoriza
 
 Cek respons `processed` dan `failed`. Antrean memproses maksimal 10 item per panggilan; setelah 10 kegagalan gunakan pemeriksaan manual. Domain `ready` tidak dicek berkala oleh antrean: pantau delegasi NS, TLS, MX dan kesehatan pengiriman secara terpisah. Pantau juga ukuran database; belum ada kebijakan hapus otomatis untuk isi email.
 
+### Notifikasi pendaftar baru ke Telegram
+
+Terapkan migrasi `20261228000011_signup_notices.sql` dan simpan `NOTIFY_TELEGRAM_BOT_TOKEN` serta `NOTIFY_TELEGRAM_CHAT_ID` di environment server. Untuk chat pribadi, admin perlu membuka bot dan menekan **Start**. Notifikasi dikirim sebelum verifikasi email melalui POST `/api/platform/billing-cron` pada domain utama dengan autentikasi `Bearer` yang sama. Jika belum dijadwalkan, jalankan endpoint tersebut setiap 2 menit. Respons `signupNotices` berisi jumlah pesan terkirim dan gagal pada setiap putaran; pesan yang gagal akan dicoba lagi.
+
 ### Token TMail dan Outlook Reader
 
 Terapkan migrasi katalog dan email sebelum menjalankan versi baru. Kedua sakelar dalam **Paket & Harga** mula-mula mati. Aktifkan hak jenis paket dan sakelar layanan yang dibutuhkan. Batas token menunggu berlaku bersama per website. Pergantian paket saat pembayaran langsung mengganti hak akses dan mengakhiri sesi paket lama; perpanjangan paket yang sama mempertahankan sesi aktif. Alias token tidak berubah menjadi alias terbuka.
