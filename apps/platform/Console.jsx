@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Workspace } from '../Workspace';
 import {useConfirm} from '../Feedback';
 import {dateWIB} from '@/lib/billing';
+import {domainIssue,domainStages} from '@/lib/domain-status';
 import Packages from './Packages';
 import Payments from './Payments';
 
@@ -60,7 +61,17 @@ export default function Console({sites,events,page,load,change,busy,error,sessio
                 if (await ask({title:'Tambah masa aktif?',detail:`Paket ${title} untuk ${s.slug}.${domain} akan diperpanjang ${months} bulan secara manual tanpa transaksi QRIS.`,action:'Tambah masa aktif'})) billingAction('grant',{id:s.id,months,plan});
               }}><option value="" disabled>Tambah 1 bulan</option>{payments.packages.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.title} · 1 bulan</option>)}</select>}
             </td>
-          </tr>):domains.map(d=><tr key={d.name}><td>{d.name}</td><td><a href={d.site.url}>{d.site.slug}</a></td><td>{d.step}</td><td>{d.last_error||'—'}</td></tr>)}</tbody>
+          </tr>):domains.map(d=>{
+            const issue=domainIssue(d);
+            const recoverable=d.step==='zone' && d.verified_at && ['zone_review','zone_conflict'].includes(issue?.code);
+            return <tr key={`${d.site.id}:${d.name}`}><td>{d.name}</td><td><a href={d.site.url}>{d.site.slug}</a></td><td>{domainStages[d.step]||d.step}</td><td>
+              {issue ? <><strong>{issue.title}</strong><small>{issue.next}</small></> : '—'}
+              {recoverable && <button type="button" className="tm-secondary mt-2" disabled={busy||!active(d.site)} onClick={async()=>{
+                if (!await ask({title:'Pulihkan zona Cloudflare?',action:'Pulihkan zona',detail:`Emailqu.ID akan memverifikasi TXT ${d.name} lagi dan memeriksa konfigurasi. Jika aman, zona akan ditautkan ke ${d.site.slug}.${domain} dan konfigurasi lama milik Emailqu.ID akan disiapkan ulang.`})) return;
+                await billingAction('recover-domain',{id:d.site.id,name:d.name});
+              }}>Pulihkan zona</button>}
+            </td></tr>;
+          })}</tbody>
         </table></div>
         {!(showSites?visible:domains).length && <div className="tm-empty"><i className="bi bi-search"/> Tidak ada {showSites?'website':'domain'} yang cocok di halaman ini.</div>}
         <div className="tm-pages"><span>Halaman {page+1} · {sites.length} website</span>

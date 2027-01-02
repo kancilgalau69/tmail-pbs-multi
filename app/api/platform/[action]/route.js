@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { platform, user, superAdmin, base, local, hostOf, origin, siteHost, digest, sessionName, cookieSettings, result, resolveSite, HttpError, limit } from '@/lib/server/platform';
-import { processQueue } from '@/lib/server/domains';
+import { processQueue,recoverDomain } from '@/lib/server/domains';
 import { adminBilling,callback,checkout,maintainBilling,ownerBilling,verifyOrder } from '@/lib/server/billing';
 import { plans,switches,saveFeatures,packages,savePackage,savePayment,approvePayment } from '@/lib/server/billing';
 import { configured, MerchantAccessError, verifyMerchant } from '@/lib/server/tokopay.mjs';
@@ -47,7 +47,7 @@ export async function GET(request,{params}) {
       result(platform().from('site_directory').select('*').order('created_at',{ascending:false}).range(page*50,page*50+49)),
       result(platform().from('platform_events').select('*').order('id',{ascending:false}).limit(20))
     ]);
-    const domains = sites.length?await result(platform().from('app_domains').select('tenant_id,name,step,last_error,active,web_ready,ready_at').in('tenant_id',sites.map(site=>site.id))):[];
+    const domains = sites.length?await result(platform().from('app_domains').select('tenant_id,name,step,last_error,domain_issue,verified_at,active,web_ready,ready_at').in('tenant_id',sites.map(site=>site.id))):[];
     const periods=sites.length?await result(platform().from('subscriptions').select('tenant_id,period_end').in('tenant_id',sites.map(s=>s.id))):[];
     return json({sites:sites.map(site=>({...site,periodEnd:periods.find(p=>p.tenant_id===site.id)?.period_end,url:origin(siteHost(site)),domains:domains.filter(d=>d.tenant_id===site.id)})),events,plans:await plans(),switches:await switches(),packages:await packages(true)});
   } catch(e) { return error(e); }
@@ -83,6 +83,11 @@ export async function POST(request,{params}) {
     }
     if (request.headers.get('origin')!==origin(host) || !request.headers.get('content-type')?.startsWith('application/json')) throw new HttpError(403,'Origin tidak sesuai');
     const body = await request.json();
+    if (action==='recover-domain') {
+      const actor=await superAdmin(request);
+      await limit(`recover-domain:${actor.id}`,12);
+      return json(await recoverDomain(actor,body||{}));
+    }
     if (['save-switches','grant','reconcile','save-package','save-payment','approve-payment'].includes(action)) {
       const actor=await superAdmin(request);
       if (action==='save-switches') return json(await saveFeatures(actor,body));

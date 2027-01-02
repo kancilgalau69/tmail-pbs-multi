@@ -1,24 +1,15 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {dateWIB} from '@/lib/billing';
+import {domainIssue,domainStages as stepLabels} from '@/lib/domain-status';
 
 const purposeLabels = { both: 'Website dan email', web: 'Website saja', email: 'Email saja' };
 const usageAdviceDelay=10*60*1000;
-const stepLabels = {
-  verify: 'Verifikasi kepemilikan',
-  zone: 'Menyiapkan konfigurasi DNS',
-  nameservers: 'Menunggu nameserver',
-  tls: 'Menunggu HTTPS',
-  routing: 'Menyiapkan perutean email',
-  ready: 'Terhubung',
-  removing: 'Sedang dilepas'
-};
-
 const stages = ['verify','zone','nameservers','tls','routing','ready'];
 const stageHints = {
-  verify: 'Di pengelola DNS saat ini, tambah satu record berikut. Simpan tanpa mengubah nameserver terlebih dahulu.',
+  verify: 'Tambahkan TXT di penyedia DNS yang nameserver-nya aktif sekarang. Jika masih memakai Cloudflare lama, tambahkan di sana. Jika memakai nameserver registrar, tambahkan di pengelola DNS registrar.',
   zone: 'Kepemilikan sudah dikonfirmasi. Emailqu.ID sedang menyiapkan nameserver untuk domain ini.',
-  nameservers: 'Buka pengaturan Nameserver di tempat Anda membeli domain. Ganti seluruh nameserver lama dengan daftar berikut, lalu simpan. Pembaruan bisa memakan waktu hingga 48 jam.',
+  nameservers: 'Di registrar tempat membeli domain, ganti seluruh nameserver lama dengan daftar berikut. Setelah disimpan, pilih Periksa DNS. Jika masih menunggu, perubahan belum terbaca atau zona Cloudflare belum aktif.',
   tls: 'Nameserver sudah aktif. Emailqu.ID sedang memeriksa sertifikat HTTPS dan akses website.',
   routing: 'Emailqu.ID sedang memeriksa record MX dan perutean email. Tidak perlu menambahkan MX sendiri.'
 };
@@ -70,7 +61,7 @@ function DnsInstructions({domain}) {
   </>;
 }
 
-function DomainProgress({domain}) {
+function DomainProgress({domain,issue}) {
   const steps=stages.filter(step=>!(step==='tls' && domain.purpose==='email') && !(step==='routing' && domain.purpose==='web'));
   const current=steps.indexOf(domain.step);
   if (current<0) return null;
@@ -84,7 +75,7 @@ function DomainProgress({domain}) {
         <i aria-hidden="true" className={`bi bi-${index<current?'check-circle-fill':index===current?'record-circle':'circle'}`}/>{stepLabels[step]}
       </li>)}
     </ol>
-    <p className="mb-0">{stageHints[domain.step]}</p>
+    {issue?.who!=='operator' && <p className="mb-0">{stageHints[domain.step]}</p>}
     <DnsInstructions domain={domain}/>
   </div>;
 }
@@ -108,6 +99,18 @@ function DomainUsage({domain,now,onAliases}) {
 const checkInterval=30000;
 function canCheck(domain) {
   return domain.step!=='ready' && domain.step!=='removing';
+}
+
+function DomainHelp({domain,issue}) {
+  const waiting=issue.who==='wait';
+  const stopped=issue.who==='retry' && !domain.auto_check;
+  const message=`Halo, saya perlu bantuan untuk domain ${domain.name}. Tahap: ${stepLabels[domain.step]}. Kendala: ${issue.title}`;
+  return <div role={waiting?'status':'alert'} className={`alert ${waiting?'alert-info':'alert-warning'} mt-3 mb-2`}>
+    <strong>{issue.title}</strong>
+    <p className="mb-0">{stopped?'Percobaan otomatis sudah mencapai batas. Pilih Periksa DNS untuk mencoba lagi atau hubungi pengelola.':issue.next}</p>
+    {(issue.who==='operator'||stopped) && <a className="btn btn-outline-dark btn-sm mt-2" target="_blank" rel="noreferrer"
+      href={`https://wa.me/6282340915319?text=${encodeURIComponent(message)}`}>Hubungi pengelola</a>}
+  </div>;
 }
 
 export default function AdminDomainsSection({ domains, newDomain, setNewDomain, onAddDomain, onCheck, refreshDomains, onToggleDomain, onRemoveDomain, onAliases, loading }) {
@@ -206,17 +209,18 @@ export default function AdminDomainsSection({ domains, newDomain, setNewDomain, 
         </div>}
         {notice && <div className="alert alert-warning mt-3" role="alert">{notice}</div>}
         {!domains.length && <p className="tm-empty mb-0">Belum ada domain yang ditambahkan.</p>}
-        {domains.map(domain => (
+        {domains.map(domain => {
+          const issue=domainIssue(domain);
+          return (
           <article className="border-top mt-3 pt-3 text-break" key={domain.name}>
             <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
               <h3 className="h6 fw-bold mb-0">{domain.name}</h3>
               <span className={`tm-state${domain.step === 'ready' ? '' : ' paused'}`}>{stepLabels[domain.step] || domain.step}</span>
             </div>
             <p className="text-muted mb-2">{purposeLabels[domain.purpose]}{domain.step === 'ready' && domain.purpose !== 'web' && (domain.active ? ' · Email aktif' : ' · Email nonaktif')}</p>
-              {canCheck(domain) && <DomainProgress domain={domain}/>}
-              {domain.step==='verify' && domain.checked_at && (!domain.last_error || domain.last_error.startsWith('TXT belum ditemukan')) && <p className="text-muted">TXT belum terbaca. Jika sudah disimpan, tunggu pembaruan DNS tanpa mengubah record lagi.</p>}
+            {issue && <DomainHelp domain={domain} issue={issue}/>}
+            {canCheck(domain) && <DomainProgress domain={domain} issue={issue}/>}
             {domain.step==='ready' && <DomainUsage domain={domain} now={now} onAliases={onAliases}/>}
-              {domain.last_error && !domain.last_error.startsWith('TXT belum ditemukan') && <p role="alert" className="alert alert-warning">{domain.last_error} {domain.auto_check===false && canCheck(domain) && 'Pemeriksaan otomatis dijeda. Setelah memperbaiki konfigurasi, pilih Periksa DNS.'}</p>}
             {canCheck(domain) && <div className="tm-dns-time" role="status">
               {working===domain.name ? <><i className="bi bi-arrow-repeat tm-spin" aria-hidden="true"/> Memeriksa DNS dan konfigurasi domain…</> : domain.checked_at ? <>Terakhir diperiksa: <time dateTime={domain.checked_at}>{new Date(domain.checked_at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium'})}</time></> : 'Menunggu pemeriksaan pertama'}
             </div>}
@@ -226,7 +230,8 @@ export default function AdminDomainsSection({ domains, newDomain, setNewDomain, 
               <button className="btn btn-outline-danger" disabled={!!working} onClick={() => run('remove',()=>onRemoveDomain(domain.name))}>{domain.step==='removing'?'Coba lepas lagi':'Lepas domain'}</button>
             </div>
           </article>
-        ))}
+          );
+        })}
       </section>
     </div>
   );
