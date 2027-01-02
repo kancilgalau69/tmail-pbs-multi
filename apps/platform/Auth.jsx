@@ -66,7 +66,7 @@ export default function Auth({domain,consoleMode,signup,session,error,busy,submi
         {confirmation.confirming ? <div className="tm-confirm">
           <i className="bi bi-envelope-check" aria-hidden="true"/>
           <h1>Aktifkan akun Emailqu.ID</h1>
-          <p>Konfirmasikan alamat email Anda untuk melanjutkan ke pengaturan website.</p>
+          <p>Pilih <strong>Konfirmasi dan masuk</strong> untuk memverifikasi email. Setelah itu, Anda bisa membuka dashboard website.</p>
           {session && <p>Anda sedang masuk sebagai <strong>{session.user.email}</strong>. Konfirmasi akan beralih ke akun yang menerima tautan ini.</p>}
           {error && <div role="alert" className="alert alert-warning">{error}</div>}
           <button type="button" className="tm-primary" disabled={busy} onClick={confirmation.confirmEmail}>{busy?'Mengonfirmasi…':'Konfirmasi dan masuk'}</button>

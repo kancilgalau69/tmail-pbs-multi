@@ -35,7 +35,7 @@ export function Feedback({children}) {
 
   return <Confirmation.Provider value={ask}>
     {children}
-    <dialog ref={dialog} className="tm-confirm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-detail"
+    <dialog ref={dialog} className="tm-action-dialog" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-detail"
       onCancel={e=>{e.preventDefault();finish(false);}} onClick={e=>{if (e.target===e.currentTarget) finish(false);}}>
       {question&&<div className="tm-confirm-body" data-danger={question.danger||undefined}>
         <div className="tm-confirm-icon"><i className={`bi ${question.danger?'bi-exclamation-triangle':'bi-question-circle'}`} aria-hidden="true"/></div>
